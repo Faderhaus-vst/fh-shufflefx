@@ -1,0 +1,84 @@
+
+### Subtle   10000 seeds   max 3 modules, budget 65
+
+  module      active
+  Time        6.4 %    ###
+  Gate        13.4 %   #######
+  Filter      47.2 %   ########################
+  Character   17.8 %   #########
+  Distortion  0.0 %    
+  Noise       11.0 %   ######
+  Space       38.9 %   ###################
+  Modulation  19.7 %   ##########
+  Delay       29.9 %   ###############
+  Reverb      40.1 %   ####################
+
+  modules per recipe: 1x14.6%  2x46.3%  3x39.1%   mean 2.24
+  mean budget used:   46.3 of 65
+  time slots:         two slots in 0.0 % of recipes with Time
+  time modes:         Repeat 36.2%  Stutter 27.2%  Reverse 22.6%  HalfSpeed 14.0%  
+  contrast rule:      satisfied 85.4 %, skipped 14.6 %
+  rule violations:    over limit 0, over budget 0, class clash 0, glue not last 0
+
+### Rhythmic   10000 seeds   max 4 modules, budget 100
+
+  module      active
+  Time        55.0 %   ###########################
+  Gate        56.3 %   ############################
+  Filter      39.5 %   ####################
+  Character   18.4 %   #########
+  Distortion  13.3 %   #######
+  Noise       14.4 %   #######
+  Space       23.4 %   ############
+  Modulation  17.4 %   #########
+  Delay       38.9 %   ###################
+  Reverb      23.9 %   ############
+
+  modules per recipe: 2x24.8%  3x49.9%  4x25.4%   mean 3.01
+  mean budget used:   72.7 of 100
+  time slots:         two slots in 18.8 % of recipes with Time
+  time modes:         Repeat 33.1%  Stutter 22.0%  Reverse 19.0%  HalfSpeed 11.6%  TapeStop 8.5%  Scratch 5.7%  
+  contrast rule:      satisfied 100.0 %, skipped 0.0 %
+  rule violations:    over limit 0, over budget 0, class clash 0, glue not last 0
+
+### Dirty   10000 seeds   max 4 modules, budget 100
+
+  module      active
+  Time        28.4 %   ##############
+  Gate        30.9 %   ###############
+  Filter      36.4 %   ##################
+  Character   41.1 %   #####################
+  Distortion  40.1 %   ####################
+  Noise       30.6 %   ###############
+  Space       20.4 %   ##########
+  Modulation  23.0 %   ###########
+  Delay       31.4 %   ################
+  Reverb      21.0 %   ##########
+
+  modules per recipe: 2x25.3%  3x46.2%  4x28.5%   mean 3.03
+  mean budget used:   70.6 of 100
+  time slots:         two slots in 18.6 % of recipes with Time
+  time modes:         Repeat 31.9%  Stutter 23.3%  Reverse 18.7%  HalfSpeed 11.2%  TapeStop 9.7%  Scratch 5.2%  
+  contrast rule:      satisfied 99.9 %, skipped 0.1 %
+  rule violations:    over limit 0, over budget 0, class clash 0, glue not last 0
+
+### Chaos   10000 seeds   max 5 modules, budget 150
+
+  module      active
+  Time        43.6 %   ######################
+  Gate        43.7 %   ######################
+  Filter      43.8 %   ######################
+  Character   33.1 %   #################
+  Distortion  34.0 %   #################
+  Noise       43.6 %   ######################
+  Space       34.4 %   #################
+  Modulation  33.8 %   #################
+  Delay       44.2 %   ######################
+  Reverb      44.1 %   ######################
+
+  modules per recipe: 3x31.1%  4x39.6%  5x29.4%   mean 3.98
+  mean budget used:   93.6 of 150
+  time slots:         two slots in 32.6 % of recipes with Time
+  time modes:         Repeat 32.2%  Stutter 21.8%  Reverse 17.4%  HalfSpeed 12.7%  TapeStop 10.2%  Scratch 5.7%  
+  contrast rule:      satisfied 100.0 %, skipped 0.0 %
+  rule violations:    over limit 0, over budget 0, class clash 0, glue not last 0

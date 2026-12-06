@@ -1,0 +1,201 @@
+seed	mode	unweighted	Kweighted	correction	saturated	gate	filter	chain
+V4-0FRA-KD4	Subtle	-2.49	-0.18	4.53	0.00	-	HP 184 Hz	filter delay reverb
+V4-9W5Y-GHE	Rhythmic	-1.12	-0.78	4.37	0.00	-	-	distortion delay space
+V4-NN7T-4C8	Dirty	-0.12	-0.52	-4.07	0.00	-	-	reverb distortion space
+V4-RD4Z-CBK	Chaos	-9.03	-10.92	6.00	1.00	depth 0.77 Offbeat	BP 1168 Hz blend 0.60	filter character gate reverb pitch
+V4-1553-CPJ	Subtle	-0.84	-0.90	5.32	0.00	-	BP 1176 Hz blend 0.67	space filter noise
+V4-8M0Y-WYF	Rhythmic	-0.34	-0.56	-4.82	0.00	-	-	time delay character
+V4-G5HH-GHJ	Dirty	-0.04	-1.05	4.75	0.00	depth 0.66 DoubleHit	-	gate pitch distortion
+V4-XPQK-DKF	Chaos	-1.13	-0.60	1.17	0.00	-	HP 169 Hz	delay reverb character filter modulation
+V4-76SC-HXE	Subtle	-0.81	-1.87	2.34	0.00	-	-	modulation time
+V4-CGGA-78Z	Rhythmic	-0.08	-2.05	3.30	0.00	-	-	time reverb character
+V4-KS19-8D4	Dirty	-2.61	-4.00	6.00	1.00	depth 0.48 Pulse	LP 5556 Hz	filter modulation gate
+V4-VYDQ-CXK	Chaos	0.84	-1.18	4.48	0.00	-	LP 1091 Hz	delay reverb filter modulation time
+V4-4Z7C-J6K	Subtle	0.04	-0.79	-2.92	0.00	-	-	character noise
+V4-BYY2-819	Rhythmic	-3.62	-3.07	5.70	0.00	depth 0.44 Staircase	HP 206 Hz	time filter gate
+V4-MDGH-23D	Dirty	-0.50	-0.60	0.50	0.00	-	-	delay space
+V4-WSGE-18R	Chaos	-0.89	-1.72	6.00	1.00	-	-	time pitch modulation
+V4-1393-MCQ	Subtle	-2.21	-0.15	3.49	0.00	-	HP 157 Hz	delay filter
+V4-9E28-SZK	Rhythmic	-0.79	-0.52	0.52	0.00	-	-	time delay character
+V4-JFJR-ZW1	Dirty	-0.41	-0.78	-1.87	0.00	-	-	distortion time delay
+V4-TY86-J0Q	Chaos	-4.99	-5.24	6.00	1.00	depth 0.64 Pulse	-	modulation delay pitch distortion gate
+V4-29VB-4YQ	Subtle	-3.02	-5.08	6.00	1.00	depth 0.59 Pulse	LP 3772 Hz	gate filter modulation
+V4-EQX1-WHN	Rhythmic	-0.50	-0.77	2.77	0.00	-	-	time pitch
+V4-GZ3P-FF0	Dirty	1.72	-0.88	1.94	0.00	-	LP 1799 Hz	filter delay distortion
+V4-Z2KX-Q75	Chaos	-0.66	-0.84	-1.35	0.00	-	-	character space delay pitch
+V4-5P19-NKJ	Subtle	-0.24	-0.66	3.03	0.00	-	-	reverb character modulation
+V4-C8HE-18X	Rhythmic	-2.03	-2.50	6.00	1.00	depth 0.82 Pulse	LP 2000 Hz	gate filter character noise
+V4-KDWT-HA1	Dirty	-0.43	-0.91	-7.23	0.00	-	-	distortion noise
+V4-V6VK-GH3	Chaos	-0.76	-0.90	2.98	0.00	-	-	noise space time distortion
+V4-3GTX-Q83	Subtle	0.95	-0.43	1.04	0.00	-	-	space reverb
+V4-BGBN-EY8	Rhythmic	-0.95	-0.66	2.34	0.00	-	-	time reverb delay
+V4-J6WE-RFS	Dirty	-0.50	-1.52	0.82	0.00	-	-	character modulation
+V4-XKYD-WQR	Chaos	-2.42	-1.90	2.09	0.00	depth 0.44 Swing	-	character time noise gate
+V4-53J2-357	Subtle	0.04	-0.84	-3.24	0.00	-	-	space character
+V4-EZG7-6KV	Rhythmic	-5.43	-6.71	6.00	1.00	depth 0.44 RampUp	-	gate character reverb pitch
+V4-GNX8-N8P	Dirty	-0.04	-0.91	-1.16	0.00	-	-	distortion space time reverb
+V4-VKD9-26J	Chaos	2.13	-0.36	3.98	0.00	-	-	pitch noise reverb
+V4-65PK-98S	Subtle	-11.30	-11.43	6.00	1.00	depth 0.55 RampUp	BP 828 Hz blend 0.82	filter gate
+V4-CV97-CAV	Rhythmic	-1.06	-1.45	4.25	0.00	depth 0.62 RampDown	-	distortion time space gate
+V4-J2Q4-20V	Dirty	-0.63	-0.94	-7.73	0.00	-	-	distortion delay
+V4-X3G5-SAX	Chaos	-3.77	-0.14	3.46	0.00	-	HP 443 Hz	noise filter modulation distortion
+V4-1G4X-KFH	Subtle	0.57	-1.00	4.30	0.00	-	-	delay reverb
+V4-8WBW-WRM	Rhythmic	-9.39	-9.09	6.00	1.00	depth 0.51 Pulse	HP 394 Hz	filter gate time
+V4-H1MA-F32	Dirty	0.10	-0.72	-0.69	0.00	-	-	character time
+V4-WVGW-JDX	Chaos	-4.26	-4.91	6.00	1.00	-	BP 428 Hz blend 0.61	filter pitch delay modulation
+V4-6B6C-TW2	Subtle	-0.65	-0.81	0.56	0.00	-	-	delay space
+V4-916F-TM6	Rhythmic	-7.43	-7.33	6.00	1.00	depth 0.54 Offbeat	BP 890 Hz blend 0.57	filter gate modulation time
+V4-QJDS-EJR	Dirty	1.30	-0.41	1.96	0.00	-	-	modulation pitch distortion
+V4-ZVEP-FYP	Chaos	1.52	-0.60	1.85	0.00	-	-	pitch character modulation
+V4-6V3J-PPB	Subtle	-0.95	-1.21	2.25	0.00	-	-	delay
+V4-DSE6-322	Rhythmic	-1.39	-0.24	3.70	0.00	depth 0.45 RampDown	HP 139 Hz	time gate filter
+V4-MSRQ-J8T	Dirty	-1.99	-1.82	0.63	0.00	-	-	pitch distortion noise modulation
+V4-TZDA-1FZ	Chaos	0.63	-0.51	0.33	0.00	depth 0.39 Swing	-	modulation pitch gate distortion
+V4-4H89-PG3	Subtle	0.32	-0.57	0.61	0.00	-	-	space reverb
+V4-DHBX-BZ6	Rhythmic	0.79	-1.57	5.94	1.00	depth 0.65 DoubleHit	LP 3215 Hz	modulation filter gate
+V4-K9W6-CWW	Dirty	-7.14	-8.26	6.00	1.00	depth 0.75 RampDown	-	gate modulation character pitch
+V4-R69W-B4Z	Chaos	-1.39	-3.41	6.00	1.00	-	-	character delay modulation time
+V4-7F2Z-1NF	Subtle	1.11	-1.98	6.00	1.00	-	LP 3471 Hz	filter reverb delay
+V4-8X2P-JNA	Rhythmic	-2.01	-2.62	5.84	0.00	depth 0.58 RampDown	-	time gate noise
+V4-NF5C-P5H	Dirty	-0.42	-0.97	5.66	0.00	-	BP 698 Hz blend 0.59	space character filter pitch
+V4-VG65-BGD	Chaos	-1.14	-3.77	6.00	1.00	depth 0.39 RampDown	-	modulation time pitch gate reverb
+V4-0Z30-S26	Subtle	0.51	-1.12	1.68	0.00	-	-	time reverb
+V4-9ZY4-0FW	Rhythmic	-0.43	-0.83	5.86	0.00	depth 0.48 Staircase	-	time delay gate reverb
+V4-JZ5Q-RMF	Dirty	-0.22	-1.57	6.00	1.00	-	-	pitch distortion reverb
+V4-Y8Q0-F9C	Chaos	-1.01	-0.32	0.89	0.00	-	HP 258 Hz	modulation noise filter time
+V4-3P2W-S91	Subtle	-0.44	-1.16	2.34	0.00	-	-	time reverb
+V4-BFP4-XX4	Rhythmic	-1.57	-2.80	5.99	1.00	depth 0.43 Pulse	LP 3622 Hz	space gate filter time
+V4-NPBJ-3AH	Dirty	-1.57	-3.28	6.00	1.00	depth 0.62 Sine	BP 908 Hz blend 0.38	time filter reverb gate
+V4-VMYN-G4B	Chaos	-1.13	-0.53	2.28	0.00	-	HP 138 Hz	time modulation filter reverb
+V4-68VY-MAQ	Subtle	-0.66	-0.94	5.06	0.00	-	-	modulation reverb
+V4-8XMY-T0D	Rhythmic	-1.20	-1.81	6.00	1.00	depth 0.49 RampDown	-	pitch time gate
+V4-JSPB-7ZS	Dirty	-0.43	-0.84	-6.33	0.00	-	-	distortion space
+V4-S1YH-X0B	Chaos	-0.98	-0.91	0.21	0.00	-	HP 136 Hz	character filter modulation
+V4-5EYJ-8MR	Subtle	-0.42	-1.03	-0.57	0.00	-	-	character space noise
+V4-987M-6AG	Rhythmic	-1.26	-1.37	2.64	0.00	-	-	delay character
+V4-QMNZ-14A	Dirty	3.36	-0.41	-5.88	0.00	-	-	reverb distortion
+V4-XDCR-THR	Chaos	-1.03	-0.57	0.74	0.00	-	-	delay time noise space
+V4-4SWZ-TGT	Subtle	1.85	-1.05	3.06	0.00	-	-	reverb noise modulation
+V4-CQXN-04P	Rhythmic	-3.22	-4.03	5.92	1.00	depth 0.46 Sine	-	space gate time
+V4-PSCT-NM1	Dirty	0.02	-0.82	-3.05	0.00	-	-	space character
+V4-Y6Q6-MBJ	Chaos	-0.71	-1.08	3.82	0.00	-	-	pitch space reverb
+V4-47KT-G7W	Subtle	0.31	-0.61	2.02	0.00	-	-	reverb delay
+V4-A9XE-KZT	Rhythmic	-3.83	-3.89	6.00	1.00	depth 0.74 RampDown	-	space gate
+V4-QPRC-BRG	Dirty	-0.10	-0.45	-2.49	0.00	-	-	pitch distortion noise
+V4-VD2S-YAC	Chaos	1.26	-1.17	5.72	0.00	depth 0.81 RampDown	-	reverb noise gate distortion space
+V4-1NJK-12F	Subtle	-0.68	-0.86	3.17	0.00	-	BP 783 Hz blend 0.56	filter
+V4-D24Q-RNW	Rhythmic	1.19	-0.89	1.89	0.00	-	LP 5275 Hz	time filter reverb
+V4-HJ3M-6BB	Dirty	0.30	-0.52	-1.10	0.00	-	-	time modulation delay character
+V4-TTWD-WCH	Chaos	0.20	-1.61	4.62	0.00	depth 0.50 Pulse	-	character modulation gate noise time
+V4-1QPC-SAH	Subtle	2.15	-0.30	-4.25	0.00	-	-	reverb character space
+V4-8QBZ-WR2	Rhythmic	-0.16	-0.78	-5.21	0.00	-	-	time character noise
+V4-GJTC-92P	Dirty	0.01	-0.77	-4.20	0.00	-	-	distortion time noise
+V4-WN37-6PH	Chaos	-2.56	-3.35	6.00	1.00	depth 0.48 RampDown	BP 727 Hz blend 0.78	space gate filter character
+V4-6Z6E-EMF	Subtle	-0.10	-0.99	1.76	0.00	-	LP 1579 Hz	space filter delay
+V4-BVVW-DCA	Rhythmic	-1.20	-3.98	4.59	0.00	-	-	time noise modulation
+V4-NS0T-Y19	Dirty	0.11	-0.47	-3.94	0.00	-	-	character time noise
+V4-Y927-GVM	Chaos	-0.96	-1.58	3.08	0.00	-	BP 1583 Hz blend 0.50	time space filter
+V4-4NH6-FFG	Subtle	-0.41	-0.67	3.00	0.00	-	-	pitch noise
+V4-DANF-Z46	Rhythmic	0.09	-0.72	-0.63	0.00	-	-	space character
+V4-GAS2-SA8	Dirty	0.14	-0.84	3.87	0.00	depth 0.57 RampDown	-	gate character noise
+V4-REHR-CKQ	Chaos	0.15	-1.23	4.75	0.00	-	LP 2378 Hz	space distortion filter
+V4-13EZ-SVB	Subtle	-1.43	-0.23	0.80	0.00	-	HP 101 Hz	reverb filter space
+V4-D3CZ-0YE	Rhythmic	0.07	-0.51	-0.48	0.00	-	-	time character
+V4-PPYQ-3TM	Dirty	-2.38	-4.84	6.00	1.00	depth 0.66 Pulse	LP 4367 Hz	reverb filter gate pitch
+V4-X91S-AQ2	Chaos	-3.24	-3.68	5.67	0.00	-	BP 2609 Hz blend 0.62	time filter pitch character modulation
+V4-72XT-XTG	Subtle	0.53	-0.98	1.66	0.00	-	LP 2860 Hz	filter space
+V4-CXV9-DQ1	Rhythmic	-1.70	-0.95	5.96	1.00	depth 0.50 Swing	HP 343 Hz	time filter gate
+V4-HPXH-8Y7	Dirty	-0.29	-1.07	5.48	0.00	depth 0.39 RampDown	-	character gate time
+V4-WX32-VPK	Chaos	-1.40	-5.71	6.00	1.00	depth 0.59 Offbeat	-	reverb pitch gate
+V4-5J7D-1W6	Subtle	-0.30	-0.50	2.83	0.00	-	-	pitch
+V4-BGGV-2BC	Rhythmic	-1.12	-0.79	-5.08	0.00	-	HP 238 Hz	delay distortion filter
+V4-NVRZ-N91	Dirty	-2.44	-2.33	5.99	1.00	depth 0.49 Swing	-	gate character pitch space
+V4-TJMJ-73B	Chaos	-2.94	-2.13	5.99	1.00	depth 0.72 Swing	-	gate modulation pitch
+V4-7BFN-AFN	Subtle	-1.17	-0.64	-1.63	0.00	-	HP 147 Hz	reverb filter
+V4-D3MW-GZE	Rhythmic	0.71	-1.13	1.90	0.00	-	-	noise time reverb
+V4-GWJ3-WA3	Dirty	0.33	-0.90	4.81	0.00	depth 0.63 RampDown	-	pitch space gate distortion
+V4-SZAZ-ZAV	Chaos	-3.98	-4.96	6.00	1.00	depth 0.50 RampUp	-	noise gate distortion time delay
+V4-2DE3-BKQ	Subtle	-0.89	-1.47	1.05	0.00	-	-	time
+V4-BWYA-NRE	Rhythmic	-0.94	-3.40	6.00	1.00	-	LP 1509 Hz	filter delay modulation
+V4-NAKK-74N	Dirty	0.09	-0.63	3.58	0.00	depth 0.57 RampDown	-	distortion gate
+V4-XNC9-JQE	Chaos	0.09	-0.32	3.33	0.00	depth 0.37 RampUp	-	reverb space gate distortion
+V4-1KNS-6TS	Subtle	-0.72	-0.91	4.26	0.00	-	BP 1023 Hz blend 0.60	filter
+V4-DPBV-24K	Rhythmic	-0.77	-0.33	5.62	0.00	depth 0.48 Offbeat	-	time gate delay noise
+V4-MWCW-WNJ	Dirty	0.33	-0.65	-3.53	0.00	-	-	distortion time reverb
+V4-YVRW-EY9	Chaos	0.12	-1.19	2.25	0.00	-	-	modulation character pitch
+V4-5N3H-1DX	Subtle	-0.24	-0.61	4.74	0.00	-	-	modulation pitch
+V4-AW1Z-BJ5	Rhythmic	-0.90	-0.81	-4.47	0.00	-	-	character time delay
+V4-QES3-KRN	Dirty	-0.61	-0.42	2.69	0.00	depth 0.47 Pulse	-	gate noise
+V4-WYC8-27Y	Chaos	-2.76	-3.79	6.00	1.00	depth 0.81 Offbeat	-	gate noise reverb
+V4-230Q-T63	Subtle	-0.02	-0.91	-0.91	0.00	-	-	character space
+V4-CCWP-WNF	Rhythmic	-0.29	-2.30	6.00	1.00	depth 0.49 RampDown	-	gate time reverb
+V4-J40B-PNR	Dirty	-0.42	-0.91	4.68	0.00	depth 0.51 RampDown	-	gate time character noise
+V4-VYN2-NPA	Chaos	-0.56	-0.78	3.96	0.00	-	-	pitch space noise delay
+V4-0E5K-RZN	Subtle	-0.26	-0.72	-0.63	0.00	-	-	space character delay
+V4-CRN0-FE0	Rhythmic	-4.27	-1.79	6.00	1.00	depth 0.58 RampDown	HP 302 Hz	delay filter pitch gate
+V4-GKH8-K2X	Dirty	-0.79	-1.29	4.77	0.00	depth 0.72 RampDown	-	gate pitch distortion
+V4-XD17-PAS	Chaos	-1.15	-2.35	5.09	0.00	depth 0.51 Swing	LP 4054 Hz	gate space time filter noise
+V4-4RRF-TBZ	Subtle	-0.79	-1.65	3.85	0.00	-	-	modulation delay
+V4-AHQZ-8VG	Rhythmic	0.18	-0.89	2.30	0.00	depth 0.54 RampDown	-	distortion gate
+V4-J1JG-N3W	Dirty	-0.11	-0.58	-3.13	0.00	-	-	distortion delay
+V4-ZN0G-5W7	Chaos	5.71	-0.61	3.63	0.00	depth 0.59 Pulse	-	pitch gate modulation distortion reverb
+V4-0QBG-R5V	Subtle	-1.35	-0.13	0.21	0.00	-	HP 144 Hz	space filter
+V4-9J3Z-Z7C	Rhythmic	1.37	-1.02	2.31	0.00	-	LP 1479 Hz	filter time reverb
+V4-JKBS-NFX	Dirty	-0.45	-1.06	0.26	0.00	-	-	character delay pitch noise
+V4-Z5HY-P74	Chaos	1.70	-1.54	5.49	0.00	depth 0.58 DoubleHit	LP 4898 Hz	gate distortion filter delay modulation
+V4-7PK5-G8T	Subtle	-0.95	-0.63	4.27	0.00	depth 0.39 Offbeat	-	gate delay
+V4-ACC4-23B	Rhythmic	-6.10	-6.64	6.00	1.00	depth 0.72 Offbeat	LP 2544 Hz	filter gate space pitch
+V4-G0W1-GFN	Dirty	0.24	-0.42	1.84	0.00	-	-	character reverb space
+V4-R54P-N6P	Chaos	-0.36	-4.42	6.00	1.00	-	LP 5135 Hz	distortion noise modulation filter reverb
+V4-5D1Q-W0D	Subtle	-1.04	-0.71	3.31	0.00	-	-	delay pitch space
+V4-FHP5-QGD	Rhythmic	-0.21	-0.79	3.72	0.00	depth 0.55 Pulse	-	delay distortion gate
+V4-Q1HA-2CY	Dirty	-0.11	-1.01	-6.95	0.00	-	LP 2978 Hz	time distortion filter
+V4-YW1X-MTR	Chaos	-0.07	-1.84	5.02	0.00	-	-	delay reverb space
+V4-22MZ-ZJC	Subtle	-3.22	-0.64	5.08	0.00	-	HP 366 Hz	filter pitch
+V4-8KEX-5EX	Rhythmic	-0.43	-0.95	-1.69	0.00	-	-	time delay character
+V4-J4TG-WV8	Dirty	-1.86	-1.90	6.00	1.00	-	-	distortion modulation
+V4-R018-D2E	Chaos	-0.47	-1.53	5.60	0.00	depth 0.52 Pulse	LP 2905 Hz	time space filter gate noise
+V4-68ZA-3T2	Subtle	-1.40	-0.76	1.28	0.00	-	-	modulation
+V4-D4B2-90F	Rhythmic	0.76	-0.67	-0.51	0.00	-	-	time reverb delay character
+V4-K700-KW3	Dirty	2.25	-2.86	5.04	0.00	-	-	time pitch reverb
+V4-WBV6-D14	Chaos	0.21	-0.98	-0.80	0.00	-	LP 2828 Hz	delay reverb filter distortion
+V4-0EW4-6AS	Subtle	-0.04	-0.76	-2.90	0.00	-	-	space character
+V4-DRT0-A49	Rhythmic	-1.27	-4.35	6.00	1.00	depth 0.53 RampDown	-	time gate reverb
+V4-JE1E-4DA	Dirty	-2.90	-3.46	6.00	1.00	depth 0.72 Pulse	-	gate character delay modulation
+V4-WNHS-Q6A	Chaos	-2.66	-3.50	6.00	1.00	depth 0.62 Pulse	-	pitch gate modulation
+V4-1H4H-NQR	Subtle	-2.37	-2.31	6.00	1.00	-	BP 1082 Hz blend 0.64	modulation filter
+V4-CDF6-FM5	Rhythmic	-1.24	-0.96	5.69	0.00	depth 0.46 RampUp	-	delay gate
+V4-J73T-DRR	Dirty	-0.11	-1.02	-4.65	0.00	-	LP 3108 Hz	distortion filter noise
+V4-RKV1-HRB	Chaos	-2.67	-1.11	5.95	1.00	-	HP 281 Hz	character reverb filter time modulation
+V4-044V-6DQ	Subtle	-0.72	-0.94	0.08	0.00	-	-	noise
+V4-ECAA-CQJ	Rhythmic	-0.34	-1.32	4.24	0.00	-	-	time delay character
+V4-N1Q8-H2X	Dirty	-0.68	-0.87	-4.56	0.00	-	-	distortion noise space
+V4-WW3N-XC9	Chaos	1.86	-2.26	5.11	0.00	-	-	space reverb pitch time
+V4-32T8-TM6	Subtle	-1.61	-0.46	0.77	0.00	-	HP 280 Hz	reverb space filter
+V4-CF84-RS5	Rhythmic	0.32	-1.57	4.35	0.00	-	-	delay reverb
+V4-GPSX-0X4	Dirty	-0.91	-0.89	-3.45	0.00	-	BP 420 Hz blend 0.45	filter space character delay
+V4-TG92-GGF	Chaos	0.91	-0.64	0.21	0.00	-	-	pitch distortion delay reverb
+V4-2FVY-EED	Subtle	1.40	-0.74	1.07	0.00	-	-	space reverb
+V4-AWK6-V01	Rhythmic	-0.68	-1.05	3.62	0.00	-	-	modulation time noise
+V4-Q7WT-CT5	Dirty	0.55	-0.58	0.85	0.00	-	-	pitch character noise space
+V4-X4PA-BPX	Chaos	-4.02	-4.26	6.00	1.00	depth 0.57 Swing	LP 6911 Hz	delay modulation gate filter
+V4-0KTX-KQD	Subtle	-2.51	-2.57	6.00	1.00	-	BP 699 Hz blend 0.74	delay filter
+V4-F7AJ-847	Rhythmic	-7.44	-7.68	6.00	1.00	depth 0.70 RampUp	BP 485 Hz blend 0.44	filter gate pitch
+V4-N790-BGW	Dirty	0.69	-1.38	0.90	0.00	depth 0.68 Sine	-	gate reverb space character
+V4-VG2P-BCM	Chaos	-3.05	-0.68	5.91	0.89	-	HP 337 Hz	pitch reverb time filter
+V4-7RE0-EFQ	Subtle	0.62	-0.93	1.58	0.00	-	LP 3955 Hz	filter
+V4-EAJ4-ETV	Rhythmic	-0.83	-1.40	2.40	0.00	-	-	time delay
+V4-PPFF-PCW	Dirty	0.69	-0.91	1.36	0.00	depth 0.83 Swing	LP 3326 Hz	gate filter distortion
+V4-WZ5R-S63	Chaos	-3.53	-6.34	6.00	1.00	depth 0.65 Pulse	LP 6038 Hz	reverb filter gate
+V4-5BN1-C6H	Subtle	0.50	-0.95	0.65	0.00	-	LP 2351 Hz	character filter
+V4-BHW2-VSS	Rhythmic	0.16	-0.85	-1.36	0.00	-	-	time space character
+V4-NY0M-6VB	Dirty	-0.73	-0.94	0.09	0.00	-	-	time noise
+V4-VT2V-407	Chaos	0.04	-1.06	4.87	0.00	-	BP 888 Hz blend 0.44	character filter pitch delay noise
+V4-26S7-V45	Subtle	-0.44	-0.51	0.28	0.00	-	-	delay noise
+V4-ANJY-M51	Rhythmic	-0.89	-1.18	0.13	0.00	-	-	space time
+V4-P54P-J12	Dirty	0.18	-0.53	-1.92	0.00	depth 0.57 DoubleHit	-	gate character
+V4-R53V-62Q	Chaos	-0.48	-1.16	2.83	0.00	-	-	pitch character space
+V4-0TR3-X7E	Subtle	-0.36	-1.23	1.43	0.00	-	-	space reverb noise
+V4-ADCX-T62	Rhythmic	0.23	-0.61	0.23	0.00	-	-	noise reverb
+V4-HPBV-MX8	Dirty	-1.82	-2.02	6.00	1.00	depth 0.48 Pulse	-	gate pitch time space
+V4-RAXM-H7A	Chaos	-2.43	-1.44	5.99	1.00	-	HP 266 Hz	noise filter pitch time modulation

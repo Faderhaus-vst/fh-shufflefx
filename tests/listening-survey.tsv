@@ -1,0 +1,202 @@
+
+seed	mode	unweighted	Kweighted	correction	saturated	gate	filter	slowShaper	modules
+V5-0FRA-KD4	Subtle	-2.38	-0.18	3.96	0.00	-	HP 184Hz sweep 0.09 blend 0.55	-	filter delay reverb 
+V5-9W5Y-GHE	Rhythmic	-1.13	-0.79	4.41	0.00	-	-	distortion 1/4 d0.25	distortion space delay 
+V5-NN7T-4C8	Dirty	-0.12	-0.48	-3.56	0.00	-	-	-	distortion space reverb 
+V5-RD4Z-CBK	Chaos	-9.37	-10.69	6.00	1.00	0.77/Offbeat	BP 1168Hz sweep 0.10 blend 0.60	-	gate filter character reverb pitch 
+V5-1553-CPJ	Subtle	-0.82	-0.92	5.38	0.00	-	BP 1176Hz sweep 0.20 blend 0.67	-	filter noise space 
+V5-8M0Y-WYF	Rhythmic	-0.22	-0.45	-4.17	0.00	-	-	-	time character delay 
+V5-G5HH-GHJ	Dirty	-0.32	-1.30	5.07	0.00	0.66/DoubleHit	-	distortion 1/2 d0.32	gate distortion pitch 
+V5-XPQK-DKF	Chaos	-1.25	-0.55	1.63	0.00	-	HP 169Hz sweep 0.21 blend 0.92	-	filter character modulation delay reverb 
+V5-76SC-HXE	Subtle	-0.83	-1.89	2.27	0.00	-	-	-	time modulation 
+V5-CGGA-78Z	Rhythmic	-0.42	-1.93	3.23	0.00	-	-	-	time character reverb 
+V5-KS19-8D4	Dirty	-2.61	-4.00	6.00	1.00	0.48/Pulse	LP 5556Hz sweep 0.21 blend 0.65	-	gate filter modulation 
+V5-VYDQ-CXK	Chaos	0.75	-1.18	4.52	0.00	-	LP 1091Hz sweep 0.14 blend 0.64	-	time filter modulation delay reverb 
+V5-4Z7C-J6K	Subtle	0.03	-0.73	-2.42	0.00	-	-	noise 1/4 d0.38	character noise 
+V5-BYY2-819	Rhythmic	-3.62	-3.07	5.70	0.00	0.44/Staircase	HP 206Hz sweep 0.00 blend 0.63	-	time gate filter 
+V5-MDGH-23D	Dirty	-0.52	-0.63	0.54	0.00	-	-	-	space delay 
+V5-WSGE-18R	Chaos	-0.79	-1.60	6.00	1.00	-	-	-	time modulation pitch 
+V5-1393-MCQ	Subtle	-1.95	-0.14	3.01	0.00	-	HP 157Hz sweep 0.00 blend 0.66	-	filter delay 
+V5-9E28-SZK	Rhythmic	-0.79	-0.52	0.57	0.00	-	-	-	time character delay 
+V5-JFJR-ZW1	Dirty	-0.38	-0.75	-1.45	0.00	-	-	distortion 1/4 d0.20	time distortion delay 
+V5-TY86-J0Q	Chaos	-4.41	-4.65	6.00	1.00	0.64/Pulse	-	distortion 1/4 d0.26	gate distortion modulation delay pitch 
+V5-29VB-4YQ	Subtle	-2.54	-4.41	6.00	1.00	0.59/Pulse	LP 3772Hz sweep 0.17 blend 0.57	-	gate filter modulation 
+V5-EQX1-WHN	Rhythmic	-0.49	-0.73	2.68	0.00	-	-	-	time pitch 
+V5-GZ3P-FF0	Dirty	1.31	-0.91	1.46	0.00	-	LP 1799Hz sweep 0.15 blend 0.86	-	filter distortion delay 
+V5-Z2KX-Q75	Chaos	-0.59	-0.80	-0.69	0.00	-	-	-	character space delay pitch 
+V5-5P19-NKJ	Subtle	-0.25	-0.68	2.84	0.00	-	-	-	character modulation reverb 
+V5-C8HE-18X	Rhythmic	-2.29	-2.79	6.00	1.00	0.82/Pulse	LP 2000Hz sweep 0.00 blend 0.56	-	gate filter character noise 
+V5-KDWT-HA1	Dirty	-0.37	-0.88	-6.44	0.00	-	-	-	distortion noise 
+V5-V6VK-GH3	Chaos	-0.76	-0.90	2.98	0.00	-	-	-	time distortion noise space 
+V5-3GTX-Q83	Subtle	0.42	-0.45	1.04	0.00	-	-	-	space reverb 
+V5-BGBN-EY8	Rhythmic	-0.92	-0.67	2.16	0.00	-	-	-	time delay reverb 
+V5-J6WE-RFS	Dirty	-0.53	-1.57	0.97	0.00	-	-	-	character modulation 
+V5-XKYD-WQR	Chaos	-2.38	-1.88	2.09	0.00	0.44/Swing	-	-	time gate character noise 
+V5-53J2-357	Subtle	0.14	-0.80	-2.73	0.00	-	-	-	character space 
+V5-EZG7-6KV	Rhythmic	-4.85	-6.09	6.00	1.00	0.44/RampUp	-	-	gate character reverb pitch 
+V5-GNX8-N8P	Dirty	0.04	-0.82	-0.77	0.00	-	-	distortion 1/2 d0.24	time distortion space reverb 
+V5-VKD9-26J	Chaos	1.26	-0.46	3.73	0.00	-	-	noise 1/2 d0.43	noise reverb pitch 
+V5-65PK-98S	Subtle	-11.30	-11.43	6.00	1.00	0.55/RampUp	BP 828Hz sweep 0.03 blend 0.82	-	gate filter 
+V5-CV97-CAV	Rhythmic	-1.13	-1.54	4.53	0.00	0.62/RampDown	-	distortion 1/2 d0.22	time gate distortion space 
+V5-J2Q4-20V	Dirty	-0.59	-0.93	-6.56	0.00	-	-	distortion 1/4D d0.26	distortion delay 
+V5-X3G5-SAX	Chaos	-3.84	-0.17	3.52	0.00	-	HP 443Hz sweep 0.00 blend 0.92	distortion 1/4 d0.25	filter distortion noise modulation 
+V5-1G4X-KFH	Subtle	0.32	-1.06	3.93	0.00	-	-	-	delay reverb 
+V5-8WBW-WRM	Rhythmic	-9.39	-9.09	6.00	1.00	0.51/Pulse	HP 394Hz sweep 0.10 blend 0.88	-	time gate filter 
+V5-H1MA-F32	Dirty	0.00	-0.70	-0.58	0.00	-	-	-	time character 
+V5-WVGW-JDX	Chaos	-3.59	-4.21	6.00	1.00	-	BP 428Hz sweep 0.02 blend 0.61	-	filter modulation delay pitch 
+V5-6B6C-TW2	Subtle	-0.68	-0.84	0.63	0.00	-	-	-	space delay 
+V5-916F-TM6	Rhythmic	-7.52	-7.41	6.00	1.00	0.54/Offbeat	BP 890Hz sweep 0.11 blend 0.57	-	time gate filter modulation 
+V5-QJDS-EJR	Dirty	1.35	-0.38	2.21	0.00	-	-	distortion 1/4 d0.24	distortion modulation pitch 
+V5-ZVEP-FYP	Chaos	1.31	-0.57	2.20	0.00	-	-	-	character modulation pitch 
+V5-6V3J-PPB	Subtle	-0.93	-1.20	1.85	0.00	-	-	-	delay 
+V5-DSE6-322	Rhythmic	-1.39	-0.24	3.70	0.00	0.45/RampDown	HP 139Hz sweep 0.00 blend 0.72	-	time gate filter 
+V5-MSRQ-J8T	Dirty	-1.86	-1.71	1.03	0.00	-	-	-	distortion noise modulation pitch 
+V5-TZDA-1FZ	Chaos	0.96	-0.33	1.48	0.00	0.39/Swing	-	distortion 1/4 d0.25	gate distortion modulation pitch 
+V5-4H89-PG3	Subtle	0.16	-0.66	0.73	0.00	-	-	-	space reverb 
+V5-DHBX-BZ6	Rhythmic	0.75	-1.77	6.00	1.00	0.65/DoubleHit	LP 3215Hz sweep 0.00 blend 0.48	-	gate filter modulation 
+V5-K9W6-CWW	Dirty	-7.12	-8.13	6.00	1.00	0.75/RampDown	-	-	gate character modulation pitch 
+V5-R69W-B4Z	Chaos	-0.18	-2.33	6.00	1.00	-	-	-	time character modulation delay 
+V5-7F2Z-1NF	Subtle	1.34	-1.25	5.83	0.00	-	LP 3471Hz sweep 0.22 blend 0.40	-	filter delay reverb 
+V5-8X2P-JNA	Rhythmic	-2.01	-2.62	5.84	0.00	0.58/RampDown	-	noise 1/2 d0.40	time gate noise 
+V5-NF5C-P5H	Dirty	-0.33	-0.89	5.62	0.00	-	BP 698Hz sweep 0.00 blend 0.59	-	filter character space pitch 
+V5-VG65-BGD	Chaos	-1.70	-3.22	6.00	1.00	0.39/RampDown	-	-	time gate modulation reverb pitch 
+V5-0Z30-S26	Subtle	0.25	-1.10	1.70	0.00	-	-	-	time reverb 
+V5-9ZY4-0FW	Rhythmic	-0.37	-0.76	5.84	0.00	0.48/Staircase	-	-	time gate delay reverb 
+V5-JZ5Q-RMF	Dirty	0.24	-0.85	6.00	1.00	-	-	-	distortion reverb pitch 
+V5-Y8Q0-F9C	Chaos	-1.06	-0.27	0.81	0.00	-	HP 258Hz sweep 0.00 blend 0.53	noise 1/4 d0.41	time filter noise modulation 
+V5-3P2W-S91	Subtle	-0.44	-1.16	2.06	0.00	-	-	-	time reverb 
+V5-BFP4-XX4	Rhythmic	-1.57	-2.80	5.99	1.00	0.43/Pulse	LP 3622Hz sweep 0.00 blend 0.71	-	time gate filter space 
+V5-NPBJ-3AH	Dirty	-1.58	-3.23	6.00	1.00	0.62/Sine	BP 908Hz sweep 0.30 blend 0.38	-	time gate filter reverb 
+V5-VMYN-G4B	Chaos	-1.14	-0.36	2.94	0.00	-	HP 138Hz sweep 0.12 blend 0.49	-	time filter modulation reverb 
+V5-68VY-MAQ	Subtle	-0.62	-0.90	4.96	0.00	-	-	-	modulation reverb 
+V5-8XMY-T0D	Rhythmic	-1.19	-1.76	6.00	1.00	0.49/RampDown	-	-	time gate pitch 
+V5-JSPB-7ZS	Dirty	-0.39	-0.83	-5.37	0.00	-	-	distortion 1/2 d0.26	distortion space 
+V5-S1YH-X0B	Chaos	-1.05	-0.87	-0.79	0.00	-	HP 136Hz sweep 0.00 blend 0.76	-	filter character modulation 
+V5-5EYJ-8MR	Subtle	-0.43	-1.04	-0.50	0.00	-	-	-	character noise space 
+V5-987M-6AG	Rhythmic	-1.18	-1.38	2.28	0.00	-	-	-	character delay 
+V5-QMNZ-14A	Dirty	2.59	-0.33	-5.42	0.00	-	-	distortion 1/4 d0.28	distortion reverb 
+V5-XDCR-THR	Chaos	-1.01	-0.62	0.73	0.00	-	-	noise 1/4T d0.35	time noise space delay 
+V5-4SWZ-TGT	Subtle	1.45	-1.09	3.15	0.00	-	-	-	noise modulation reverb 
+V5-CQXN-04P	Rhythmic	-3.22	-4.03	5.92	1.00	0.46/Sine	-	-	time gate space 
+V5-PSCT-NM1	Dirty	0.05	-0.81	-2.45	0.00	-	-	-	character space 
+V5-Y6Q6-MBJ	Chaos	-0.70	-1.05	3.40	0.00	-	-	-	space reverb pitch 
+V5-47KT-G7W	Subtle	-0.00	-0.65	1.93	0.00	-	-	-	delay reverb 
+V5-A9XE-KZT	Rhythmic	-3.83	-3.89	6.00	1.00	0.74/RampDown	-	-	gate space 
+V5-QPRC-BRG	Dirty	-0.03	-0.39	-2.20	0.00	-	-	noise 1/4 d0.32	distortion noise pitch 
+V5-VD2S-YAC	Chaos	0.77	-1.29	5.66	0.00	0.81/RampDown	-	-	gate distortion noise space reverb 
+V5-1NJK-12F	Subtle	-0.68	-0.86	3.17	0.00	-	BP 783Hz sweep 0.11 blend 0.56	-	filter 
+V5-D24Q-RNW	Rhythmic	1.12	-0.89	1.89	0.00	-	LP 5275Hz sweep 0.13 blend 0.59	-	time filter reverb 
+V5-HJ3M-6BB	Dirty	0.34	-0.59	-0.60	0.00	-	-	-	time character modulation delay 
+V5-TTWD-WCH	Chaos	0.18	-1.66	4.78	0.00	0.50/Pulse	-	-	time gate character noise modulation 
+V5-1QPC-SAH	Subtle	1.57	-0.33	-3.85	0.00	-	-	-	character space reverb 
+V5-8QBZ-WR2	Rhythmic	-0.01	-0.72	-4.39	0.00	-	-	noise 1/4 d0.34	time character noise 
+V5-GJTC-92P	Dirty	0.13	-0.71	-3.65	0.00	-	-	noise 1/2 d0.42	time distortion noise 
+V5-WN37-6PH	Chaos	-3.33	-3.98	6.00	1.00	0.48/RampDown	BP 727Hz sweep 0.00 blend 0.78	-	gate filter character space 
+V5-6Z6E-EMF	Subtle	-0.02	-0.98	1.78	0.00	-	LP 1579Hz sweep 0.00 blend 0.58	-	filter space delay 
+V5-BVVW-DCA	Rhythmic	-1.19	-3.99	4.59	0.00	-	-	noise 1/4 d0.37	time noise modulation 
+V5-NS0T-Y19	Dirty	0.16	-0.42	-3.61	0.00	-	-	-	time character noise 
+V5-Y927-GVM	Chaos	-0.96	-1.58	3.08	0.00	-	BP 1583Hz sweep 0.09 blend 0.50	-	time filter space 
+V5-4NH6-FFG	Subtle	-0.36	-0.62	3.11	0.00	-	-	-	noise pitch 
+V5-DANF-Z46	Rhythmic	0.12	-0.69	-0.41	0.00	-	-	-	character space 
+V5-GAS2-SA8	Dirty	0.11	-0.82	4.23	0.00	0.57/RampDown	-	noise 1/2 d0.35	gate character noise 
+V5-REHR-CKQ	Chaos	0.15	-1.23	4.75	0.00	-	LP 2378Hz sweep 0.26 blend 0.60	distortion 1/4 d0.20	filter distortion space 
+V5-13EZ-SVB	Subtle	-1.34	-0.18	0.82	0.00	-	HP 101Hz sweep 0.15 blend 0.80	-	filter space reverb 
+V5-D3CZ-0YE	Rhythmic	0.07	-0.52	-0.33	0.00	-	-	-	time character 
+V5-PPYQ-3TM	Dirty	-2.15	-4.36	6.00	1.00	0.66/Pulse	LP 4367Hz sweep 0.00 blend 0.70	-	gate filter reverb pitch 
+V5-X91S-AQ2	Chaos	-3.43	-3.80	5.76	0.00	-	BP 2609Hz sweep 0.00 blend 0.62	-	time filter character modulation pitch 
+V5-72XT-XTG	Subtle	0.53	-0.98	1.66	0.00	-	LP 2860Hz sweep 0.10 blend 0.63	-	filter space 
+V5-CXV9-DQ1	Rhythmic	-1.70	-0.95	5.96	1.00	0.50/Swing	HP 343Hz sweep 0.29 blend 0.73	-	time gate filter 
+V5-HPXH-8Y7	Dirty	-0.39	-1.12	5.57	0.00	0.39/RampDown	-	-	time gate character 
+V5-WX32-VPK	Chaos	-2.12	-5.63	6.00	1.00	0.59/Offbeat	-	-	gate reverb pitch 
+V5-5J7D-1W6	Subtle	-0.31	-0.52	2.81	0.00	-	-	-	pitch 
+V5-BGGV-2BC	Rhythmic	-1.13	-0.79	-5.34	0.00	-	HP 238Hz sweep 0.00 blend 0.67	-	filter distortion delay 
+V5-NVRZ-N91	Dirty	-2.48	-2.28	5.90	0.41	0.49/Swing	-	-	gate character space pitch 
+V5-TJMJ-73B	Chaos	-3.15	-2.21	6.00	1.00	0.72/Swing	-	-	gate modulation pitch 
+V5-7BFN-AFN	Subtle	-1.15	-0.66	-1.59	0.00	-	HP 147Hz sweep 0.00 blend 0.52	-	filter reverb 
+V5-D3MW-GZE	Rhythmic	-0.04	-1.07	1.78	0.00	-	-	-	time noise reverb 
+V5-GWJ3-WA3	Dirty	0.11	-1.06	5.13	0.00	0.63/RampDown	-	distortion 1/4D d0.30	gate distortion space pitch 
+V5-SZAZ-ZAV	Chaos	-3.86	-4.82	6.00	1.00	0.50/RampUp	-	distortion 1/2 d0.24	time gate distortion noise delay 
+V5-2DE3-BKQ	Subtle	-0.89	-1.47	1.05	0.00	-	-	-	time 
+V5-BWYA-NRE	Rhythmic	-0.67	-3.12	6.00	1.00	-	LP 1509Hz sweep 0.09 blend 0.65	-	filter modulation delay 
+V5-NAKK-74N	Dirty	0.13	-0.62	3.92	0.00	0.57/RampDown	-	distortion 1/4 d0.32	gate distortion 
+V5-XNC9-JQE	Chaos	0.12	-0.28	3.30	0.00	0.37/RampUp	-	-	gate distortion space reverb 
+V5-1KNS-6TS	Subtle	-0.72	-0.91	4.26	0.00	-	BP 1023Hz sweep 0.20 blend 0.60	-	filter 
+V5-DPBV-24K	Rhythmic	-0.77	-0.51	5.42	0.00	0.48/Offbeat	-	-	time gate noise delay 
+V5-MWCW-WNJ	Dirty	0.26	-0.62	-3.49	0.00	-	-	-	time distortion reverb 
+V5-YVRW-EY9	Chaos	0.10	-1.10	2.73	0.00	-	-	-	character modulation pitch 
+V5-5N3H-1DX	Subtle	-0.19	-0.75	5.08	0.00	-	-	-	modulation pitch 
+V5-AW1Z-BJ5	Rhythmic	-0.86	-0.76	-3.69	0.00	-	-	-	time character delay 
+V5-QES3-KRN	Dirty	-0.56	-0.41	2.77	0.00	0.47/Pulse	-	-	gate noise 
+V5-WYC8-27Y	Chaos	-2.75	-3.37	6.00	1.00	0.81/Offbeat	-	noise 1/4 d0.31	gate noise reverb 
+V5-230Q-T63	Subtle	-0.11	-0.97	-0.58	0.00	-	-	-	character space 
+V5-CCWP-WNF	Rhythmic	-0.45	-2.26	6.00	1.00	0.49/RampDown	-	-	time gate reverb 
+V5-J40B-PNR	Dirty	-0.45	-0.94	4.82	0.00	0.51/RampDown	-	noise 1/2 d0.37	time gate character noise 
+V5-VYN2-NPA	Chaos	-0.56	-0.79	3.59	0.00	-	-	-	noise space delay pitch 
+V5-0E5K-RZN	Subtle	-0.32	-0.83	-0.39	0.00	-	-	-	character space delay 
+V5-CRN0-FE0	Rhythmic	-4.04	-1.55	6.00	1.00	0.58/RampDown	HP 302Hz sweep 0.00 blend 0.42	-	gate filter delay pitch 
+V5-GKH8-K2X	Dirty	-0.66	-1.12	4.85	0.00	0.72/RampDown	-	distortion 1/4 d0.27	gate distortion pitch 
+V5-XD17-PAS	Chaos	-1.15	-2.36	5.10	0.00	0.51/Swing	LP 4054Hz sweep 0.28 blend 0.59	noise 1/8D d0.37	time gate filter noise space 
+V5-4RRF-TBZ	Subtle	-1.07	-1.94	3.73	0.00	-	-	-	modulation delay 
+V5-AHQZ-8VG	Rhythmic	0.16	-0.95	2.50	0.00	0.54/RampDown	-	-	gate distortion 
+V5-J1JG-N3W	Dirty	-0.09	-0.54	-2.52	0.00	-	-	-	distortion delay 
+V5-ZN0G-5W7	Chaos	4.49	-0.61	3.75	0.00	0.59/Pulse	-	-	gate distortion modulation reverb pitch 
+V5-0QBG-R5V	Subtle	-1.35	-0.13	0.21	0.00	-	HP 144Hz sweep 0.00 blend 0.73	-	filter space 
+V5-9J3Z-Z7C	Rhythmic	1.13	-1.02	2.30	0.00	-	LP 1479Hz sweep 0.00 blend 0.87	-	time filter reverb 
+V5-JKBS-NFX	Dirty	-0.34	-1.04	0.47	0.00	-	-	-	character noise delay pitch 
+V5-Z5HY-P74	Chaos	1.43	-1.57	5.48	0.00	0.58/DoubleHit	LP 4898Hz sweep 0.26 blend 0.62	-	gate filter distortion modulation delay 
+V5-7PK5-G8T	Subtle	-0.82	-0.58	4.29	0.00	0.39/Offbeat	-	-	gate delay 
+V5-ACC4-23B	Rhythmic	-5.89	-6.43	6.00	1.00	0.72/Offbeat	LP 2544Hz sweep 0.00 blend 0.53	-	gate filter space pitch 
+V5-G0W1-GFN	Dirty	0.03	-0.60	1.79	0.00	-	-	-	character space reverb 
+V5-R54P-N6P	Chaos	-0.91	-4.34	6.00	1.00	-	LP 5135Hz sweep 0.31 blend 0.43	distortion 1/2 d0.27	filter distortion noise modulation reverb 
+V5-5D1Q-W0D	Subtle	-0.91	-0.66	3.28	0.00	-	-	-	space delay pitch 
+V5-FHP5-QGD	Rhythmic	-0.11	-0.73	4.00	0.00	0.55/Pulse	-	-	gate distortion delay 
+V5-Q1HA-2CY	Dirty	-0.01	-0.99	-6.31	0.00	-	LP 2978Hz sweep 0.17 blend 0.53	distortion 1/2 d0.20	time filter distortion 
+V5-YW1X-MTR	Chaos	-0.46	-1.87	5.01	0.00	-	-	-	space delay reverb 
+V5-22MZ-ZJC	Subtle	-3.19	-0.65	5.01	0.00	-	HP 366Hz sweep 0.00 blend 0.98	-	filter pitch 
+V5-8KEX-5EX	Rhythmic	-0.31	-0.92	-1.25	0.00	-	-	-	time character delay 
+V5-J4TG-WV8	Dirty	-1.01	-1.12	5.84	0.43	-	-	-	distortion modulation 
+V5-R018-D2E	Chaos	-0.45	-1.56	5.63	0.00	0.52/Pulse	LP 2905Hz sweep 0.14 blend 0.57	noise 1/4D d0.35	time gate filter noise space 
+V5-68ZA-3T2	Subtle	-1.40	-0.76	1.28	0.00	-	-	-	modulation 
+V5-D4B2-90F	Rhythmic	0.45	-0.65	-0.29	0.00	-	-	-	time character delay reverb 
+V5-K700-KW3	Dirty	1.84	-2.84	5.00	0.00	-	-	-	time reverb pitch 
+V5-WBV6-D14	Chaos	0.28	-0.97	-0.61	0.00	-	LP 2828Hz sweep 0.25 blend 0.56	-	filter distortion delay reverb 
+V5-0EW4-6AS	Subtle	0.08	-0.71	-2.39	0.00	-	-	-	character space 
+V5-DRT0-A49	Rhythmic	-1.42	-4.33	6.00	1.00	0.53/RampDown	-	-	time gate reverb 
+V5-JE1E-4DA	Dirty	-2.82	-3.36	6.00	1.00	0.72/Pulse	-	-	gate character modulation delay 
+V5-WNHS-Q6A	Chaos	-2.66	-3.76	6.00	1.00	0.62/Pulse	-	-	gate modulation pitch 
+V5-1H4H-NQR	Subtle	-1.95	-1.94	6.00	1.00	-	BP 1082Hz sweep 0.28 blend 0.64	-	filter modulation 
+V5-CDF6-FM5	Rhythmic	-1.23	-0.96	5.74	0.00	0.46/RampUp	-	-	gate delay 
+V5-J73T-DRR	Dirty	0.05	-1.02	-3.75	0.00	-	LP 3108Hz sweep 0.00 blend 0.74	-	filter distortion noise 
+V5-RKV1-HRB	Chaos	-2.54	-0.77	5.29	0.00	-	HP 281Hz sweep 0.00 blend 0.56	-	time filter character modulation reverb 
+V5-044V-6DQ	Subtle	-0.72	-0.94	0.09	0.00	-	-	noise 1/4 d0.35	noise 
+V5-ECAA-CQJ	Rhythmic	-0.43	-1.39	3.87	0.00	-	-	-	time character delay 
+V5-N1Q8-H2X	Dirty	-0.61	-0.83	-4.09	0.00	-	-	-	distortion noise space 
+V5-WW3N-XC9	Chaos	1.49	-2.16	5.11	0.00	-	-	-	time space reverb pitch 
+V5-32T8-TM6	Subtle	-1.64	-0.44	0.53	0.00	-	HP 280Hz sweep 0.35 blend 0.71	-	filter space reverb 
+V5-CF84-RS5	Rhythmic	0.09	-1.58	4.12	0.00	-	-	-	delay reverb 
+V5-GPSX-0X4	Dirty	-0.91	-0.86	-2.87	0.00	-	BP 420Hz sweep 0.00 blend 0.45	-	filter character space delay 
+V5-TG92-GGF	Chaos	0.52	-0.75	0.66	0.00	-	-	distortion 1/4T d0.24	distortion delay reverb pitch 
+V5-2FVY-EED	Subtle	0.76	-0.73	0.98	0.00	-	-	-	space reverb 
+V5-AWK6-V01	Rhythmic	-0.68	-1.05	3.62	0.00	-	-	noise 1/8D d0.43	time noise modulation 
+V5-Q7WT-CT5	Dirty	0.41	-0.65	1.44	0.00	-	-	-	character noise space pitch 
+V5-X4PA-BPX	Chaos	-4.04	-4.32	6.00	1.00	0.57/Swing	LP 6911Hz sweep 0.00 blend 0.78	-	gate filter modulation delay 
+V5-0KTX-KQD	Subtle	-2.20	-2.27	6.00	1.00	-	BP 699Hz sweep 0.22 blend 0.74	-	filter delay 
+V5-F7AJ-847	Rhythmic	-7.26	-7.49	6.00	1.00	0.70/RampUp	BP 485Hz sweep 0.00 blend 0.44	-	gate filter pitch 
+V5-N790-BGW	Dirty	0.52	-1.31	2.01	0.00	0.68/Sine	-	-	gate character space reverb 
+V5-VG2P-BCM	Chaos	-2.78	-0.58	5.86	0.22	-	HP 337Hz sweep 0.00 blend 0.86	-	time filter reverb pitch 
+V5-7RE0-EFQ	Subtle	0.62	-0.93	1.58	0.00	-	LP 3955Hz sweep 0.09 blend 0.62	-	filter 
+V5-EAJ4-ETV	Rhythmic	-0.74	-1.45	2.14	0.00	-	-	-	time delay 
+V5-PPFF-PCW	Dirty	0.81	-0.90	1.82	0.00	0.83/Swing	LP 3326Hz sweep 0.08 blend 0.59	-	gate filter distortion 
+V5-WZ5R-S63	Chaos	-3.66	-5.90	6.00	1.00	0.65/Pulse	LP 6038Hz sweep 0.24 blend 0.54	-	gate filter reverb 
+V5-5BN1-C6H	Subtle	0.54	-0.95	0.82	0.00	-	LP 2351Hz sweep 0.37 blend 0.69	-	filter character 
+V5-BHW2-VSS	Rhythmic	-0.03	-0.93	-1.09	0.00	-	-	-	time character space 
+V5-NY0M-6VB	Dirty	-0.73	-0.94	0.09	0.00	-	-	noise 1/4 d0.37	time noise 
+V5-VT2V-407	Chaos	-0.07	-1.14	5.02	0.00	-	BP 888Hz sweep 0.20 blend 0.44	noise 1/8D d0.22	filter character noise delay pitch 
+V5-26S7-V45	Subtle	-0.47	-0.56	0.23	0.00	-	-	noise 1/2 d0.34	noise delay 
+V5-ANJY-M51	Rhythmic	-0.89	-1.18	0.13	0.00	-	-	-	time space 
+V5-P54P-J12	Dirty	0.18	-0.59	-1.43	0.00	0.57/DoubleHit	-	-	gate character 
+V5-R53V-62Q	Chaos	-0.68	-1.23	2.40	0.00	-	-	-	character space pitch 
+V5-0TR3-X7E	Subtle	-0.53	-1.27	1.29	0.00	-	-	-	noise space reverb 
+V5-ADCX-T62	Rhythmic	-0.09	-0.72	0.26	0.00	-	-	noise 1/2 d0.34	noise reverb 
+V5-HPBV-MX8	Dirty	-1.83	-2.04	6.00	1.00	0.48/Pulse	-	-	time gate space pitch 
+V5-RAXM-H7A	Chaos	-2.47	-1.48	6.00	1.00	-	HP 266Hz sweep 0.09 blend 0.78	noise 1/4 d0.29	time filter noise modulation pitch 

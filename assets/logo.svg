@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#221448"/>
+      <stop offset="1" stop-color="#08061a"/>
+    </linearGradient>
+    <radialGradient id="haze" cx="128" cy="128" r="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ff5fb8" stop-opacity="0.20"/>
+      <stop offset="1" stop-color="#ff5fb8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="neon" x1="48" y1="0" x2="208" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ff5fb8"/>
+      <stop offset="1" stop-color="#5ad8ff"/>
+    </linearGradient>
+    <radialGradient id="spark" cx="128" cy="128" r="22" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff3cf"/>
+      <stop offset="0.45" stop-color="#ffd36a"/>
+      <stop offset="1" stop-color="#ffd36a" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#bg)"/>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#haze)"/>
+  <rect x="9.5" y="9.5" width="237" height="237" rx="54.5" fill="none" stroke="#5a3d99" stroke-opacity="0.9" stroke-width="3"/>
+
+  <!-- Neon-Schein unter den Pfeilen -->
+  <g fill="none" stroke="url(#neon)" stroke-width="26" stroke-linecap="round" opacity="0.18">
+    <path d="M52 90 C104 90 120 166 172 166"/>
+    <path d="M52 166 C104 166 120 90 172 90"/>
+  </g>
+
+  <!-- gekreuzte Shuffle-Pfeile -->
+  <g fill="none" stroke="url(#neon)" stroke-width="13" stroke-linecap="round">
+    <path d="M52 90 C104 90 120 166 172 166"/>
+    <path d="M52 166 C104 166 120 90 172 90"/>
+  </g>
+  <path d="M168 146 L204 166 L168 186 Z" fill="#5ad8ff" stroke="#5ad8ff" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M168 70 L204 90 L168 110 Z" fill="#5ad8ff" stroke="#5ad8ff" stroke-width="4" stroke-linejoin="round"/>
+
+  <!-- Amber-Funke am Kreuzungspunkt -->
+  <circle cx="128" cy="128" r="22" fill="url(#spark)"/>
+  <path d="M128 112 L132 124 L144 128 L132 132 L128 144 L124 132 L112 128 L124 124 Z" fill="#ffd36a"/>
+</svg>

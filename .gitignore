@@ -1,0 +1,29 @@
+# Build output
+build/
+build-*/
+out/
+*.vst3
+*.exe
+*.pdb
+*.obj
+*.ilk
+
+# IDE
+.vs/
+.vscode/
+.idea/
+CMakeUserPresets.json
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Original handoff dump (duplicate of the root-level docs, kept for reference only)
+files/
+
+# Local tool config
+.claude/settings.local.json
+
+# Python bytecode from the reference implementation
+__pycache__/
+*.pyc

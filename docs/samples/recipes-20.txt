@@ -1,0 +1,145 @@
+=== V4-1415-SGC   mode Subtle   budget 35/65   swing 0.0 %
+    chain: Delay > Space > Glue
+    Delay       Time 1/16 · Feedback 29.6 % · Lo cut 171.2 Hz · Hi cut 5182 Hz · Ping pong off · Mix 18.5 %   [intensity 0.35]
+    Space       Shape RampDown · Rate 1/8 · Width 108.8 % · Pan amt 42.5 % · Phase 23.2 % · Mix 79.0 % · Curve 1.26   [intensity 0.79]
+    Glue        always on, width and autogain are performance controls
+
+=== V4-9415-SGA   mode Rhythmic   budget 70/100   swing 0.0 %
+    chain: Time > Delay > Filter > Glue
+    Time        slots 1
+        slot 1: Stutter    at beat 3.50, length 1.000 beats, every 2 bars, accel 1.41x, smooth 10.6 ms
+    Delay       Time 1/16 · Feedback 41.3 % · Lo cut 171.2 Hz · Hi cut 5182 Hz · Ping pong off · Mix 23.8 %   [intensity 0.63]
+    Filter      Type LP · Cutoff 2218 Hz · Resonance 1.28 Q · Sweep 17.8 % · Shape Swing · Rate 1/2 · Curve 1.15   [intensity 0.35]
+    Glue        always on, width and autogain are performance controls
+
+=== V4-H415-SG9   mode Dirty   budget 70/100   swing 0.0 %
+    chain: Distortion > Modulation > Filter > Glue
+    Distortion  Type Waveshaper · Drive 8.58 dB · Tone -3.11 · Filter pre · Mix 33.0 %   [intensity 0.35]
+    Modulation  Type Phaser · Sync synced · Rate sync 1/1 · Depth 39.1 % · Feedback 22.9 % · Spread 51.3 % · Mix 41.1 % · Voices 3 · Stages 4   [intensity 0.61]
+    Filter      Type LP · Cutoff 2218 Hz · Resonance 1.82 Q · Sweep 34.7 % · Shape Swing · Rate 1/2 · Curve 1.15   [intensity 0.53]
+    Glue        always on, width and autogain are performance controls
+
+=== V4-S415-SGD   mode Chaos   budget 90/150   swing 0.0 %
+    chain: Distortion > Modulation > Delay > Filter > Glue
+    Distortion  Type Waveshaper · Drive 8.58 dB · Tone -3.11 · Filter pre · Mix 33.0 %   [intensity 0.35]
+    Modulation  Type Phaser · Sync synced · Rate sync 1/1 · Depth 39.1 % · Feedback 22.9 % · Spread 51.3 % · Mix 41.1 % · Voices 3 · Stages 4   [intensity 0.61]
+    Delay       Time 1/16 · Feedback 41.3 % · Lo cut 171.2 Hz · Hi cut 5182 Hz · Ping pong off · Mix 20.3 %   [intensity 0.55]
+    Filter      Type LP · Cutoff 2218 Hz · Resonance 1.82 Q · Sweep 34.7 % · Shape Swing · Rate 1/2 · Curve 1.15   [intensity 0.53]
+    Glue        always on, width and autogain are performance controls
+
+=== V4-3JBN-DKM   mode Subtle   budget 65/65   swing 4.2 %
+    chain: Modulation > Delay > Gate > Glue
+    Modulation  Type Flanger · Sync free · Rate free 0.41 Hz · Depth 33.5 % · Feedback 9.1 % · Spread 30.8 % · Mix 45.1 % · Voices 2 · Stages 6   [intensity 0.60]
+    Delay       Time 1/2 · Feedback 33.6 % · Lo cut 236.5 Hz · Hi cut 4710 Hz · Ping pong off · Mix 15.8 %   [intensity 0.35]
+    Gate        Shape DoubleHit · Rate 1/8 · Depth 63.2 % · Phase 25% · Smooth 19.5 % · Mix 94.8 % · Curve 1.18   [intensity 0.72]
+    Glue        always on, width and autogain are performance controls
+
+=== V4-BJBN-DKJ   mode Rhythmic   budget 70/100   swing 4.2 %
+    chain: Modulation > Time > Delay > Glue
+    Modulation  Type Flanger · Sync free · Rate free 0.41 Hz · Depth 33.5 % · Feedback 9.1 % · Spread 30.8 % · Mix 45.1 % · Voices 2 · Stages 6   [intensity 0.60]
+    Time        slots 1
+        slot 1: Stutter    at beat 3.50, length 1.000 beats, every 1 bar, accel 1.62x, smooth 5.0 ms
+    Delay       Time 1/2 · Feedback 33.6 % · Lo cut 236.5 Hz · Hi cut 4710 Hz · Ping pong off · Mix 15.8 %   [intensity 0.35]
+    Glue        always on, width and autogain are performance controls
+
+=== V4-KJBN-DKH   mode Dirty   budget 70/100   swing 4.2 %
+    chain: Modulation > Time > Delay > Glue
+    Modulation  Type Flanger · Sync free · Rate free 0.41 Hz · Depth 33.5 % · Feedback 9.1 % · Spread 30.8 % · Mix 45.1 % · Voices 2 · Stages 6   [intensity 0.60]
+    Time        slots 1
+        slot 1: Stutter    at beat 3.50, length 1.000 beats, every 1 bar, accel 1.62x, smooth 5.0 ms
+    Delay       Time 1/2 · Feedback 33.6 % · Lo cut 236.5 Hz · Hi cut 4710 Hz · Ping pong off · Mix 15.8 %   [intensity 0.35]
+    Glue        always on, width and autogain are performance controls
+
+=== V4-VJBN-DKQ   mode Chaos   budget 105/150   swing 4.2 %
+    chain: Delay > Reverb > Pitch > Time > Glue
+    Delay       Time 1/2 · Feedback 42.8 % · Lo cut 236.5 Hz · Hi cut 4710 Hz · Ping pong off · Mix 20.2 %   [intensity 0.58]
+    Reverb      Type Plate · Size 60.4 % · Decay 1.82 s · Damping 65.5 % · Predelay 16.9 ms · Mix 14.4 %   [intensity 0.35]
+    Pitch       Semitones +5 · Detune -7.70 ct · Mix 34.2 %   [intensity 0.53]
+    Time        slots 1
+        slot 1: Stutter    at beat 3.50, length 1.000 beats, every 1 bar, accel 1.62x, smooth 5.0 ms
+    Glue        always on, width and autogain are performance controls
+
+=== V4-3C0R-ZVF   mode Subtle   budget 20/65   swing 0.3 %
+    chain: Character > Glue
+    Character   Type Tube · Drive 6.65 dB · Tone 0.88 · Mix 40.6 %   [intensity 0.54]
+    Glue        always on, width and autogain are performance controls
+    contrast rule skipped (fewer than two modules, or none can reach 35 %)
+
+=== V4-BC0R-ZV9   mode Rhythmic   budget 45/100   swing 0.3 %
+    chain: Filter > Gate > Glue
+    Filter      Type BP · Cutoff 815.0 Hz · Resonance 0.72 Q · Sweep 32.1 % · Shape Pulse · Rate 1/2 · Curve 1.33 · Duty 51.8 % · BP blend 46.4 %   [intensity 0.34]
+    Gate        Shape RampDown · Rate 1/2 · Depth 39.0 % · Phase 25% · Smooth 25.7 % · Mix 95.5 % · Curve 1.47   [intensity 0.48]
+    Glue        always on, width and autogain are performance controls
+
+=== V4-KC0R-ZVA   mode Dirty   budget 40/100   swing 0.3 %
+    chain: Character > Filter > Glue
+    Character   Type Tube · Drive 6.65 dB · Tone 0.88 · Mix 40.6 %   [intensity 0.54]
+    Filter      Type BP · Cutoff 815.0 Hz · Resonance 0.72 Q · Sweep 32.1 % · Shape Pulse · Rate 1/16 · Curve 1.33 · Duty 51.8 % · BP blend 46.4 %   [intensity 0.34]
+    Glue        always on, width and autogain are performance controls
+
+=== V4-VC0R-ZV8   mode Chaos   budget 65/150   swing 0.3 %
+    chain: Character > Reverb > Filter > Glue
+    Character   Type Tube · Drive 6.65 dB · Tone 0.88 · Mix 40.6 %   [intensity 0.54]
+    Reverb      Type Room · Size 46.5 % · Decay 1.62 s · Damping 58.3 % · Predelay 31.0 ms · Mix 13.7 %   [intensity 0.56]
+    Filter      Type BP · Cutoff 815.0 Hz · Resonance 0.72 Q · Sweep 32.1 % · Shape Pulse · Rate 1/16 · Curve 1.33 · Duty 51.8 % · BP blend 46.4 %   [intensity 0.34]
+    Glue        always on, width and autogain are performance controls
+
+=== V4-48SR-NJN   mode Subtle   budget 25/65   swing 0.0 %
+    chain: Gate > Glue
+    Gate        Shape Sine · Rate 1/8D · Depth 56.7 % · Phase 0% · Smooth 9.5 % · Mix 89.2 % · Curve 1.19   [intensity 0.58]
+    Glue        always on, width and autogain are performance controls
+    contrast rule skipped (fewer than two modules, or none can reach 35 %)
+
+=== V4-C8SR-NJM   mode Rhythmic   budget 70/100   swing 0.0 %
+    chain: Time > Gate > Glue
+    Time        slots 2
+        slot 1: Reverse    at beat 4.00, length 1.000 beats, every 1 bar, smooth 11.2 ms
+        slot 2: Repeat     at beat 4.75, length 0.250 beats, every 1 bar, smooth 11.0 ms
+    Gate        Shape Sine · Rate 1/8D · Depth 44.2 % · Phase 0% · Smooth 9.5 % · Mix 80.6 % · Curve 1.19   [intensity 0.35]
+    Glue        always on, width and autogain are performance controls
+
+=== V4-M8SR-NJQ   mode Dirty   budget 65/100   swing 0.0 %
+    chain: Time > Character > Glue
+    Time        slots 2
+        slot 1: Reverse    at beat 4.00, length 1.000 beats, every 1 bar, smooth 11.2 ms
+        slot 2: Repeat     at beat 4.75, length 0.250 beats, every 1 bar, smooth 11.0 ms
+    Character   Type Tape · Drive 3.32 dB · Tone -0.19 · Age 30.9 % · Mix 44.7 %   [intensity 0.35]
+    Glue        always on, width and autogain are performance controls
+
+=== V4-W8SR-NJP   mode Chaos   budget 90/150   swing 0.0 %
+    chain: Time > Character > Reverb > Glue
+    Time        slots 2
+        slot 1: Reverse    at beat 4.00, length 1.000 beats, every 1 bar, smooth 11.2 ms
+        slot 2: Repeat     at beat 4.75, length 0.250 beats, every 1 bar, smooth 11.0 ms
+    Character   Type Tape · Drive 5.44 dB · Tone -0.19 · Age 30.9 % · Mix 58.2 %   [intensity 0.67]
+    Reverb      Type Room · Size 60.3 % · Decay 1.34 s · Damping 38.5 % · Predelay 18.1 ms · Mix 9.8 %   [intensity 0.35]
+    Glue        always on, width and autogain are performance controls
+
+=== V4-4E4W-6PJ   mode Subtle   budget 35/65   swing 13.1 %
+    chain: Filter > Space > Glue
+    Filter      Type HP · Cutoff 104.6 Hz · Resonance 1.27 Q · Sweep 0.0 %   [intensity 0.20]
+    Space       Shape Offbeat · Rate 1/8 · Width 118.1 % · Pan amt 29.7 % · Phase 16.3 % · Mix 62.8 % · Curve 1.17   [intensity 0.47]
+    Glue        always on, width and autogain are performance controls
+
+=== V4-CE4W-6PJ   mode Rhythmic   budget 65/100   swing 13.1 %
+    chain: Filter > Time > Space > Glue
+    Filter      Type HP · Cutoff 104.6 Hz · Resonance 1.27 Q · Sweep 0.0 %   [intensity 0.20]
+    Time        slots 1
+        slot 1: Stutter    at beat 4.00, length 0.250 beats, every 1 bar, accel 1.43x, smooth 12.3 ms
+    Space       Shape Offbeat · Rate 1/8 · Width 118.1 % · Pan amt 29.7 % · Phase 16.3 % · Mix 62.8 % · Curve 1.17   [intensity 0.47]
+    Glue        always on, width and autogain are performance controls
+
+=== V4-ME4W-6PH   mode Dirty   budget 65/100   swing 13.1 %
+    chain: Character > Gate > Noise > Glue
+    Character   Type Tape · Drive 2.46 dB · Tone 0.62 · Age 6.4 % · Mix 49.7 %   [intensity 0.35]
+    Gate        Shape RampDown · Rate 1/16 · Depth 55.6 % · Phase 25% · Smooth 26.8 % · Mix 90.9 % · Curve 1.15   [intensity 0.59]
+    Noise       Type Vinyl · Level -34.66 dBFS · Follow 78.1 % · Tone -2.99 · Density 0.51 /s   [intensity 0.67]
+    Glue        always on, width and autogain are performance controls
+
+=== V4-WE4W-6PQ   mode Chaos   budget 70/150   swing 13.1 %
+    chain: Distortion > Gate > Space > Glue
+    Distortion  Type Waveshaper · Drive 8.57 dB · Tone -2.30 · Filter pre · Mix 36.4 %   [intensity 0.40]
+    Gate        Shape RampDown · Rate 1/16 · Depth 55.6 % · Phase 25% · Smooth 26.8 % · Mix 90.9 % · Curve 1.15   [intensity 0.59]
+    Space       Shape Offbeat · Rate 1/8 · Width 118.1 % · Pan amt 29.7 % · Phase 16.3 % · Mix 62.8 % · Curve 1.17   [intensity 0.47]
+    Glue        always on, width and autogain are performance controls
+
