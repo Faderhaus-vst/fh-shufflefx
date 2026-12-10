@@ -34,6 +34,10 @@ public:
 
     /** Load a seed. Returns false when it does not parse: the field turns red and keeps the text. */
     std::function<bool (const juce::String&)> onLoad;
+
+    /** Load a row of the favourites tab: the whole entry, because it may carry the chain with its locks
+        (D-140). Without it the row loads its seed string through `onLoad`. */
+    std::function<bool (const persist::Favorites::Entry&)> onLoadFavorite;
     std::function<void()> onCopy;
     std::function<void (const juce::String& seedText)> onToggleFavorite;
 

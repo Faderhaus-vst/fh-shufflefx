@@ -6,6 +6,8 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "core/OverrideRules.h"
+#include "core/RecipeGenerator.h"
+#include "core/Seed.h"
 
 using namespace shufflefx;
 using namespace shufflefx::overrides;
@@ -112,8 +114,9 @@ TEST_CASE ("A displaced lock is reported rather than hidden", "[overrides][locks
     const auto value = [
     ]
     {
-        for (std::uint32_t v = 1; v < 20000; ++v)
+        for (std::uint32_t raw = 1; raw < 80000; ++raw)
         {
+            const auto v = seed::withMode (raw / 4, static_cast<Mode> (raw % 4));
             const auto r = RecipeGenerator::generate (v);
 
             if (r.isActive (ModuleId::time) && r.isActive (ModuleId::delay) && r.mode != Mode::chaos)

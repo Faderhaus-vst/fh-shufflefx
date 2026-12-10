@@ -33,7 +33,9 @@ ModuleId firstActive (const Recipe& recipe)
     {
         const auto module = static_cast<ModuleId> (recipe.order[i]);
 
-        if (module != ModuleId::glue && module != ModuleId::time && paramTable (module).count > 0)
+        // Not a colour module: its macros span 0..1 already, so no value lies beyond what is drawn (D-142).
+        if (module != ModuleId::glue && module != ModuleId::time && ! isColourModule (module)
+            && paramTable (module).count > 0)
             return module;
     }
 
@@ -420,10 +422,10 @@ TEST_CASE ("A hand-dragged order beats the ordering rules", "[wiring]")
     }
 }
 
-TEST_CASE ("The order survives a shuffle and Unlock all takes it off", "[wiring]")
+TEST_CASE ("A shuffle drops the dragged order and Unlock all takes it off", "[wiring]")
 {
-    // D-116. "I want it there" is at least as deliberate as a lock's "leave it", so it keeps - and it is a
-    // hold against the rules from DESIGN 8, so "Unlock all" is exactly the button that lets it go.
+    // D-142, reversing D-116: a shuffle orders the unlocked modules anew; what should stay in place is
+    // locked, and a lock carries its own place. "Unlock all" lets the order go as before.
     const auto generated = RecipeGenerator::generate (0x5EED1234u);
 
     Overrides stored;
@@ -441,7 +443,7 @@ TEST_CASE ("The order survives a shuffle and Unlock all takes it off", "[wiring]
 
     REQUIRE (! stored.order.empty());
 
-    CHECK (! overrides::afterShuffle (stored).order.empty());
+    CHECK (overrides::afterShuffle (stored).order.empty());
 
     auto unlocked = stored;
     overrides::unlockAll (unlocked);

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(ShuffleFX VERSION 0.3.0 LANGUAGES C CXX)
+project(ShuffleFX VERSION 0.4.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -47,6 +47,10 @@ set(SHUFFLEFX_CORE_SOURCES
     src/core/Prng.h
     src/core/Recipe.h
     src/core/Recipe.cpp
+    src/core/Colour.h
+    src/core/Colour.cpp
+    src/core/Variety.h
+    src/core/Variety.cpp
     src/core/RecipeGenerator.h
     src/core/RecipeGenerator.cpp
     src/core/Seed.h
@@ -128,8 +132,15 @@ set(SHUFFLEFX_DSP_SOURCES
     src/dsp/TailManager.cpp
     src/dsp/Analyzer.h
     src/dsp/Analyzer.cpp
+    src/dsp/colour/ColourDsp.h
+    src/dsp/colour/ColourStage.h
+    src/dsp/colour/ColourStage.cpp
+    src/dsp/colour/ColourModule.h
+    src/dsp/colour/ColourModule.cpp
     src/dsp/ShuffleEngine.h
-    src/dsp/ShuffleEngine.cpp)
+    src/dsp/ShuffleEngine.cpp
+    src/dsp/QualityCheck.h
+    src/dsp/QualityCheck.cpp)
 
 set(SHUFFLEFX_SHARED_SOURCES ${SHUFFLEFX_CORE_SOURCES} ${SHUFFLEFX_DSP_SOURCES})
 
@@ -230,6 +241,9 @@ juce_add_console_app(ShuffleFX_tests PRODUCT_NAME "ShuffleFX Tests")
 
 target_sources(ShuffleFX_tests PRIVATE
     tests/ClockTests.cpp
+    tests/ColourTests.cpp
+    tests/ChainHoldTests.cpp
+    tests/ShuffleQualityTests.cpp
     tests/DistributionTests.cpp
     tests/EncodingTests.cpp
     tests/ModuleChainTests.cpp
@@ -286,6 +300,7 @@ target_link_libraries(ShuffleFX_tests
     PRIVATE
         ShuffleFXFonts
         Catch2::Catch2WithMain
+        juce::juce_audio_formats
         juce::juce_audio_processors
         juce::juce_core
         juce::juce_dsp

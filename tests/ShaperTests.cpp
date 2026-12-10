@@ -76,12 +76,17 @@ std::vector<float> render (const Recipe& recipe, int numSamples = static_cast<in
 
 /** A recipe with one module and Glue, and that module's shaper set by hand. `depth` is a real value, not
     an index, so it can be zero - the generator's range starts at 0.15 and a user's edit range does not. */
-Recipe shaped (ModuleId module, shapes::Shape shape, double depth, int rateIndex = 1)
+Recipe shaped (ModuleId module, shapes::Shape shape, double depth, int rateIndex = 1, bool seedValues = false)
 {
     auto recipe = RecipeGenerator::generate (0x5EED1234u);
 
     for (int i = 0; i < numEffectModules; ++i)
         recipe.modules[i].active = (static_cast<ModuleId> (i) == module);
+
+    // With `seedValues` the module gets the seed's own values whether or not its chain drew it (D-143 made
+    // that depend on the archetype); without, it keeps what the recipe has, all-zero indices if not drawn.
+    if (seedValues)
+        RecipeGenerator::drawModule (recipe, 0x5EED1234u, module);
 
     recipe.modules[static_cast<int> (ModuleId::glue)].active = true;
     recipe.orderLength = 0;
@@ -153,43 +158,51 @@ TEST_CASE ("At depth above zero the curve is heard", "[shaper]")
 
 TEST_CASE ("The curve sits on the beat", "[shaper]")
 {
-    // A curve that runs but is not locked to the bar is a tremolo, not a shaper. Measured as the envelope's
-    // correlation with itself one cycle later: at 120 bpm a 1/8 cycle is 12000 samples, and a signal that
-    // repeats there matches itself better than at two thirds of it.
-    const auto samples = render (shaped (ModuleId::delay, shapes::Shape::sine, 0.8, 1), 48000 * 4);
+    // A curve that runs but is not locked to the bar is a tremolo, not a shaper. Measured on what the curve
+    // itself adds - the render with the curve minus the render without it - relative to the signal at the
+    // same place, folded over the cycle. At 120 bpm a 1/8 cycle is 12000 samples: folded there, a synced
+    // curve shows its shape. Folded over two thirds of it (8000), every bin sees three phases a third of a
+    // cycle apart, and a sine averages out flat. The drum loop repeats every 24000 samples, which both
+    // lengths divide, so its own pattern cannot tell them apart - only the curve can.
+    //
+    // (Until D-142 this compared the envelope's self-correlation one cycle and two thirds of a cycle later.
+    // That also measured the drum loop and the delay's echoes, and flipped when the seed's delay values
+    // moved with the new chain around them.)
+    const auto withCurve = render (shaped (ModuleId::delay, shapes::Shape::sine, 0.8, 1, true), 48000 * 4);
+    const auto without = render (shaped (ModuleId::delay, shapes::Shape::sine, 0.0, 1, true), 48000 * 4);
+    REQUIRE (withCurve.size() == without.size());
 
-    std::vector<double> envelope;
-    envelope.reserve (samples.size() / 64);
-
-    for (size_t i = 0; i + 64 <= samples.size(); i += 64)
+    const auto spreadWhenFoldedAt = [&] (int period)
     {
-        double sum = 0.0;
+        constexpr int bins = 16;
+        double added[bins] = {}, signal[bins] = {};
 
-        for (size_t k = 0; k < 64; ++k)
-            sum += std::abs (static_cast<double> (samples[i + k]));
-
-        envelope.push_back (sum / 64.0);
-    }
-
-    const auto correlationAt = [&envelope] (int lag)
-    {
-        double sum = 0.0, energy = 0.0;
-
-        for (size_t i = 0; i + static_cast<size_t> (lag) < envelope.size(); ++i)
+        for (size_t i = 48000; i < withCurve.size(); ++i)      // past the first second
         {
-            sum += envelope[i] * envelope[i + static_cast<size_t> (lag)];
-            energy += envelope[i] * envelope[i];
+            const auto bin = static_cast<int> ((i % static_cast<size_t> (period)) * bins / static_cast<size_t> (period));
+            added[bin] += std::abs (static_cast<double> (withCurve[i]) - without[i]);
+            signal[bin] += std::abs (static_cast<double> (without[i]));
         }
 
-        return energy > 0.0 ? sum / energy : 0.0;
+        double lowest = 1.0e9, highest = 0.0;
+
+        for (int k = 0; k < bins; ++k)
+        {
+            const auto ratio = added[k] / juce::jmax (1.0e-9, signal[k]);
+            lowest = juce::jmin (lowest, ratio);
+            highest = juce::jmax (highest, ratio);
+        }
+
+        return highest - lowest;
     };
 
-    // 1/8 at 120 bpm is 0.25 s, which is 12000 samples, which is 187.5 of these 64-sample windows.
-    const auto onCycle = correlationAt (188);
-    const auto offCycle = correlationAt (125);
+    const auto onCycle = spreadWhenFoldedAt (12000);
+    const auto offCycle = spreadWhenFoldedAt (8000);
 
-    INFO ("correlation one cycle later " << onCycle << ", two thirds of a cycle later " << offCycle);
-    CHECK (onCycle > offCycle);
+    INFO ("spread folded over the cycle " << onCycle << ", over two thirds of it " << offCycle);
+    // Measured 0.90 against 0.43: the delay's own echoes keep some pattern in the off-cycle fold too.
+    CHECK (onCycle > 1.5 * offCycle);
+    CHECK (onCycle > 0.5);
 }
 
 TEST_CASE ("A recipe has at most two shaper rates", "[shaper][generator]")

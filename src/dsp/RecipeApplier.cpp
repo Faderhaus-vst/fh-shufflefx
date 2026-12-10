@@ -166,6 +166,17 @@ RecipeApplier::NeutralRule RecipeApplier::neutralRuleFor (ModuleId module, int p
                 default: return inert();            // Semitones
             }
 
+        // The colour modules (D-142): Amount takes the effect's strength, the curve and the mix to nothing.
+        // B and C are a character, not a strength - a vowel or a bit depth has no neutral value.
+        case ModuleId::grain: case ModuleId::tone: case ModuleId::lofi: case ModuleId::motion:
+            switch (paramIndex)
+            {
+                case colourParam::a:     return scaled (0.0);
+                case colourParam::mix:   return scaled (0.0);
+                case colourParam::depth: return scaled (0.0);
+                default: return inert();
+            }
+
         case ModuleId::time:
         case ModuleId::glue:
             break;
@@ -222,6 +233,9 @@ ModuleParams RecipeApplier::apply (const Recipe& recipe, ModuleId module, double
             case ModuleId::delay:      return 5;
             case ModuleId::reverb:     return 5;
             case ModuleId::pitch:      return 2;
+
+            case ModuleId::grain: case ModuleId::tone: case ModuleId::lofi: case ModuleId::motion:
+                return colourParam::mix;
 
             // Filter and Glue have no mix; Time and Noise are fixed at 100 percent, and for Time that
             // fixed value still follows Amount (D-27).

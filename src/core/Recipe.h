@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/Colour.h"
 #include "core/Distributions.h"
 #include "core/Seed.h"
 
@@ -22,15 +23,24 @@ namespace shufflefx
 
 enum class ModuleId : std::uint8_t
 {
-    time, gate, filter, character, distortion, noise, space, modulation, delay, reverb, pitch, glue
+    time, gate, filter, character, distortion, noise, space, modulation, delay, reverb, pitch,
+    grain, tone, lofi, motion,      ///< the colour modules (D-142): 24 colouring effects in four groups
+    glue
 };
 
-inline constexpr int numModules = 12;
-inline constexpr int numEffectModules = 11;      ///< everything except Glue, which is always on
+inline constexpr int numModules = 16;
+inline constexpr int numEffectModules = 15;      ///< everything except Glue, which is always on
 
 /** Only one module per class may be active, with Raum as the documented exception (DESIGN.md 7.3).
     Noise sits in its own class Textur: it adds a layer rather than shaping the existing sound (D-45). */
-enum class ModuleClass : std::uint8_t { zeit, dynamik, ton, dreck, textur, bewegung, raum, hoehe, none };
+enum class ModuleClass : std::uint8_t { zeit, dynamik, ton, dreck, textur, bewegung, raum, hoehe, farbe, none };
+
+/** Raum and Farbe may hold several modules at once (DESIGN.md 7.3, D-142): Delay and Reverb, and the four
+    colour modules, which are one group per kind of colour rather than competitors. */
+constexpr bool classAllowsSeveral (ModuleClass c) noexcept
+{
+    return c == ModuleClass::raum || c == ModuleClass::farbe || c == ModuleClass::none;
+}
 
 struct ModuleInfo
 {
@@ -53,6 +63,10 @@ inline constexpr ModuleInfo moduleInfo[numModules] =
     { "delay",      "Delay",      ModuleClass::raum,     20 },
     { "reverb",     "Reverb",     ModuleClass::raum,     25 },
     { "pitch",      "Pitch",      ModuleClass::hoehe,    30 },
+    { "grain",      "Grain",      ModuleClass::farbe,    20 },
+    { "tone",       "Tone",       ModuleClass::farbe,    20 },
+    { "lofi",       "Lo-Fi",      ModuleClass::farbe,    20 },
+    { "motion",     "Motion",     ModuleClass::farbe,    20 },
     { "glue",       "Glue",       ModuleClass::none,      0 }
 };
 
@@ -76,6 +90,7 @@ inline const char* className (ModuleClass c) noexcept
         case ModuleClass::bewegung: return "Bewegung";
         case ModuleClass::raum:     return "Raum";
         case ModuleClass::hoehe:    return juce::CharPointer_UTF8 ("Höhe");
+        case ModuleClass::farbe:    return "Farbe";
         case ModuleClass::none:     return "";
     }
 
@@ -468,6 +483,100 @@ inline constexpr ParamSpec pitchParams[] =
     ranged ("Shape curve", dist::Shape::centred, Mapping::linear, 0.60, 1.80, "")
 };
 
+
+// --- the colour modules (D-142, DSP_NOTES 18) ----------------------------------------------------------
+//
+// Four modules, one per kind of colour, each with a Type that picks one of its effects - the same shape as
+// Distortion or Reverb. The 24 effects of the former colour layer (D-141) are spread over them. Every module
+// has the same table: three macros whose meaning depends on the type (see `colourMacroName`), a mix, a curve
+// on A or B, and the key the tonal effects are tuned to. The spec weights of Type are even; the generator
+// draws it with the mode's weights from `colourFxInfo` instead, which is where the mode's colour lives.
+
+inline constexpr ColourFx grainTypes[]  = { ColourFx::freeze, ColourFx::smear, ColourFx::scatter, ColourFx::cloud, ColourFx::chop };
+inline constexpr ColourFx toneTypes[]   = { ColourFx::vowel, ColourFx::vocoder, ColourFx::resonator, ColourFx::ring,
+                                            ColourFx::shift, ColourFx::sub, ColourFx::octaver };
+inline constexpr ColourFx lofiTypes[]   = { ColourFx::crush, ColourFx::radio, ColourFx::phone, ColourFx::warble,
+                                            ColourFx::fold, ColourFx::multiband, ColourFx::exciter };
+inline constexpr ColourFx motionTypes[] = { ColourFx::ensemble, ColourFx::jet, ColourFx::shimmer, ColourFx::gated, ColourFx::pump };
+
+inline constexpr const char* grainTypeLabels[]  = { "Freeze", "Smear", "Scatter", "Cloud", "Chop" };
+inline constexpr const char* toneTypeLabels[]   = { "Vowel", "Vocoder", "Resonator", "Ring", "Shift", "Sub", "Octaver" };
+inline constexpr const char* lofiTypeLabels[]   = { "Crush", "Radio", "Phone", "Warble", "Fold", "Multiband", "Exciter" };
+inline constexpr const char* motionTypeLabels[] = { "Ensemble", "Jet", "Shimmer", "Gated", "Pump" };
+inline constexpr std::uint32_t colourTypeEvenWeights[] = { 1, 1, 1, 1, 1, 1, 1 };
+
+inline constexpr const char* keyLabels[] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+inline constexpr std::uint32_t keyWeights[] = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
+inline constexpr const char* scaleLabels[] = { "major", "minor" };
+inline constexpr const char* targetLabels[] = { "A", "B" };
+inline constexpr std::uint32_t targetWeights[] = { 60, 40 };
+
+/** Indices in every colour table. Named because the generator, the applier, the module and the panel all
+    read them. */
+namespace colourParam
+{
+    inline constexpr int type = 0, a = 1, b = 2, c = 3, mix = 4, shape = 5, rate = 6, depth = 7, phase = 8,
+                         target = 9, key = 10, scale = 11;
+    inline constexpr int count = 12;
+}
+
+#define SHUFFLEFX_COLOUR_TABLE(labels, n) \
+    { choice ("Type", n, colourTypeEvenWeights, labels), \
+      ranged ("A",   dist::Shape::centred, Mapping::linear, 0.0, 1.0, "%"), \
+      ranged ("B",   dist::Shape::uniform, Mapping::linear, 0.0, 1.0, "%"), \
+      ranged ("C",   dist::Shape::uniform, Mapping::linear, 0.0, 1.0, "%"), \
+      ranged ("Mix", dist::Shape::centred, Mapping::linear, 0.0, 1.0, "%"), \
+      choice ("Shape",       numShapes, moduleShapeWeights, shapeLabels), \
+      choice ("Shape rate",  numRates,  rateWeights,        rateLabels), \
+      ranged ("Shape depth", dist::Shape::centred, Mapping::linear, 0.0, 1.0, "%"), \
+      choice ("Shape phase", 4, gatePhaseWeights, gatePhaseLabels), \
+      choice ("Target", 2, targetWeights, targetLabels), \
+      choice ("Key", 12, keyWeights, keyLabels), \
+      choice ("Scale", 2, evenWeights, scaleLabels) }
+
+inline constexpr ParamSpec grainParams[]  = SHUFFLEFX_COLOUR_TABLE (grainTypeLabels, 5);
+inline constexpr ParamSpec toneParams[]   = SHUFFLEFX_COLOUR_TABLE (toneTypeLabels, 7);
+inline constexpr ParamSpec lofiParams[]   = SHUFFLEFX_COLOUR_TABLE (lofiTypeLabels, 7);
+inline constexpr ParamSpec motionParams[] = SHUFFLEFX_COLOUR_TABLE (motionTypeLabels, 5);
+
+#undef SHUFFLEFX_COLOUR_TABLE
+
+constexpr bool isColourModule (ModuleId m) noexcept
+{
+    return m == ModuleId::grain || m == ModuleId::tone || m == ModuleId::lofi || m == ModuleId::motion;
+}
+
+struct ColourTypes
+{
+    const ColourFx* types;
+    int count;
+};
+
+constexpr ColourTypes colourTypesOf (ModuleId m) noexcept
+{
+    switch (m)
+    {
+        case ModuleId::grain:  return { grainTypes, 5 };
+        case ModuleId::tone:   return { toneTypes, 7 };
+        case ModuleId::lofi:   return { lofiTypes, 7 };
+        case ModuleId::motion: return { motionTypes, 5 };
+        default: break;
+    }
+
+    return { nullptr, 0 };
+}
+
+/** The effect a colour module plays for a type index (clamped). */
+constexpr ColourFx colourFxFor (ModuleId m, int typeIndex) noexcept
+{
+    const auto t = colourTypesOf (m);
+
+    if (t.count == 0)
+        return ColourFx::freeze;
+
+    return t.types[typeIndex < 0 ? 0 : (typeIndex >= t.count ? t.count - 1 : typeIndex)];
+}
+
 struct ParamTable
 {
     const ParamSpec* specs;
@@ -489,6 +598,10 @@ inline constexpr ParamTable paramTable (ModuleId m) noexcept
         case ModuleId::delay:      return { delayParams,      11 };
         case ModuleId::reverb:     return { reverbParams,     11 };
         case ModuleId::pitch:      return { pitchParams,      8 };
+        case ModuleId::grain:      return { grainParams,  colourParam::count };
+        case ModuleId::tone:       return { toneParams,   colourParam::count };
+        case ModuleId::lofi:       return { lofiParams,   colourParam::count };
+        case ModuleId::motion:     return { motionParams, colourParam::count };
         case ModuleId::glue:       return { nullptr, 0 };                                  // D-08
     }
 
@@ -519,6 +632,8 @@ inline constexpr int shaperBaseIndex (ModuleId m) noexcept
 
         case ModuleId::time: case ModuleId::gate: case ModuleId::filter:
         case ModuleId::space: case ModuleId::glue:
+        // The colour modules carry their own curve, which moves A or B rather than a depth (D-142).
+        case ModuleId::grain: case ModuleId::tone: case ModuleId::lofi: case ModuleId::motion:
             break;
     }
 
@@ -551,6 +666,7 @@ inline constexpr bool shaperMovesMix (ModuleId m) noexcept
         case ModuleId::modulation:   // Depth, and only when the module is synced
         case ModuleId::time: case ModuleId::gate: case ModuleId::filter:
         case ModuleId::space: case ModuleId::glue:
+        case ModuleId::grain: case ModuleId::tone: case ModuleId::lofi: case ModuleId::motion:
             break;
     }
 

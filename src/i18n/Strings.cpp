@@ -50,8 +50,8 @@ const pb::i18n::Table& pb::i18n::pluginStrings()
         { "rack.muted",        "MUTED",                            "STUMM" },
         { "rack.locked",       "LOCKED",                           "GESPERRT" },
         { "rack.restore",      "RESTORE",                          "ZURÜCKHOLEN" },
-        { "rack.removed",      "REMOVED · LEAVES ON THE NEXT SHUFFLE",
-                               "ENTFERNT · FLIEGT BEIM NÄCHSTEN SHUFFLE RAUS" },
+        { "rack.removed",      "REMOVED · UNTIL THE NEXT SHUFFLE",
+                               "ENTFERNT · BIS ZUM NÄCHSTEN SHUFFLE" },
         { "rack.steps",        "16 STEPS · CLICK SETS POSITION",   "16 STEPS · KLICK SETZT POSITION" },
         { "rack.slotLast",     "SLOT {0} · ALWAYS THE LAST LINK",  "SLOT {0} · IMMER LETZTES GLIED" },
         { "rack.slotClass",    "SLOT {0} · CLASS {1}",             "SLOT {0} · KLASSE {1}" },
@@ -89,6 +89,7 @@ const pb::i18n::Table& pb::i18n::pluginStrings()
         { "Dreck",             "Dirt",                             "Dreck" },
         { "Textur",            "Texture",                          "Textur" },
         { "Höhe",              "Pitch",                            "Höhe" },
+        { "Farbe",             "Colour",                           "Farbe" },
 
         // Values the core names in English and the panel shows
         { "1 bar",             "1 bar",                            "1 Takt" },

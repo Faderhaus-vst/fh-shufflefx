@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "core/RecipeGenerator.h"
+#include "core/Seed.h"
 
 using namespace shufflefx;
 
@@ -29,8 +30,10 @@ int positionOf (const Recipe& recipe, ModuleId module)
     silently checking a chain too short to have an interesting slot. */
 std::uint32_t seedWith (std::initializer_list<ModuleId> wanted, int minimumLength = 0)
 {
-    for (std::uint32_t value = 1; value < 20000; ++value)
+    // Every mode: since D-143 each mode draws from its own chain archetypes, and some pairs only meet in one.
+    for (std::uint32_t raw = 1; raw < 80000; ++raw)
     {
+        const auto value = seed::withMode (raw / 4, static_cast<Mode> (raw % 4));
         const auto recipe = RecipeGenerator::generate (value);
         auto all = recipe.orderLength - 1 >= minimumLength;
 

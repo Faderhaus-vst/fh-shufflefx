@@ -153,6 +153,15 @@ ShuffleFXEditor::ShuffleFXEditor (ShuffleFXProcessor& p)
         refreshFromProcessor();
         return true;
     };
+    seedMenu.onLoadFavorite = [this] (const persist::Favorites::Entry& entry)
+    {
+        if (! shuffleProcessor.loadFavorite (entry))
+            return false;
+
+        hideSeedMenu();
+        refreshFromProcessor();
+        return true;
+    };
     seedMenu.onCopy = [this]
     {
         // The chain as it stands, edits included: a plain seed when there are none (DESIGN.md 12.5).

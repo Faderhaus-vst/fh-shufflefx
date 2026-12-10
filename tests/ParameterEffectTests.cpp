@@ -153,6 +153,10 @@ const char* nameOf (ModuleId id)
         case ModuleId::reverb:     return "reverb";
         case ModuleId::time:       return "time";
         case ModuleId::pitch:      return "pitch";
+        case ModuleId::grain:      return "grain";
+        case ModuleId::tone:       return "tone";
+        case ModuleId::lofi:       return "lofi";
+        case ModuleId::motion:     return "motion";
         case ModuleId::glue:       return "glue";
     }
 

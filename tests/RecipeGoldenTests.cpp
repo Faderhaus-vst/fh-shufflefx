@@ -170,7 +170,7 @@ TEST_CASE ("Rule invariants hold over ten thousand seeds per mode", "[recipe][ru
                 ++active;
                 const auto moduleClass = info (static_cast<ModuleId> (k)).moduleClass;
 
-                if (moduleClass != ModuleClass::raum)
+                if (! classAllowsSeveral (moduleClass))
                 {
                     REQUIRE_FALSE (classSeen[static_cast<int> (moduleClass)]);
                     classSeen[static_cast<int> (moduleClass)] = true;

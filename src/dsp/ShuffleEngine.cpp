@@ -19,6 +19,10 @@ ShuffleEngine::Chain::Chain()
     chain.addModule (&noise);
     chain.addModule (&delay);
     chain.addModule (&reverb);
+    chain.addModule (&grain);
+    chain.addModule (&tone);
+    chain.addModule (&lofi);
+    chain.addModule (&motion);
     chain.addModule (&glue);
 }
 
@@ -111,6 +115,10 @@ void ShuffleEngine::Chain::applyConfig (const Config& newConfig) noexcept
 
     // The runtime hash needs the seed; it is the only module that draws at all (D-92).
     noise.setSeed (config.recipe.seed);
+
+    // The grain effects of the colour modules use the same hash (D-142).
+    for (auto* colour : { &grain, &tone, &lofi, &motion })
+        colour->setSeed (config.recipe.seed);
 
     // The oversampler runs whatever the recipe says, so the module is bypassed rather than left out - the
     // reported latency must not move with the seed (D-44, D-85).

@@ -477,6 +477,10 @@ void SeedMenu::mouseDown (const juce::MouseEvent& event)
             if (onToggleFavorite != nullptr)
                 onToggleFavorite (seedText);
         }
+        else if (tab == Tab::favorites && onLoadFavorite != nullptr)
+        {
+            onLoadFavorite (favorites[static_cast<size_t> (row)]);
+        }
         else
         {
             load (seedText);

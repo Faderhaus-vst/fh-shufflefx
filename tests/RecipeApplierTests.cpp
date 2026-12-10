@@ -306,15 +306,16 @@ TEST_CASE ("Every ranged parameter is classified", "[applier]")
     INFO ("scaled " << scaledCount << ", unchanged " << unchangedCount << ", inert " << inertCount);
 
     // The counts are pinned so that adding a parameter without classifying it fails here.
-    //   scaled    33: Gate 2, Filter 4, Character 4, Distortion 3, Noise 2, Space 3, Modulation 3,
+    //   scaled    45: Gate 2, Filter 4, Character 4, Distortion 3, Noise 2, Space 3, Modulation 3,
     //                 Delay 2, Reverb 1, Pitch 2, and **the seven shaper depths** of version 5 (D-127).
     //                 The filter's fourth is the band-pass blend (D-73); Pitch's two are Detune and Mix,
-    //                 and its Semitones is a choice with no neutral (D-121).
+    //                 and its Semitones is a choice with no neutral (D-121). Plus A, Mix and the curve
+    //                 depth of each of the four colour modules (D-142).
     //   unchanged  6: RingMod frequency, noise density, free modulation rate, reverb size, decay, predelay
-    //   inert     20: everything that modulates a parameter which is itself already at neutral - thirteen
+    //   inert     28: B and C of the four colour modules (D-142), and everything that modulates a parameter which is itself already at neutral - thirteen
     //                 of them from before, plus the seven shaper curves. Shape, Rate and Phase are choices
     //                 and are not counted here at all; a choice has no neutral value to interpolate to.
-    CHECK (scaledCount == 33);
+    CHECK (scaledCount == 45);
     CHECK (unchangedCount == 6);
-    CHECK (inertCount == 20);
+    CHECK (inertCount == 28);
 }

@@ -500,7 +500,10 @@ TEST_CASE ("The engine runs Pitch, and it shifts what comes out of the plugin", 
     auto recipe = RecipeGenerator::generate (0x917C4433u);
 
     for (int i = 0; i < numEffectModules; ++i)
-        recipe.modules[i].active = (static_cast<ModuleId> (i) == ModuleId::pitch);
+        recipe.modules[i].active = false;
+
+    // The seed's own pitch values, whether or not its chain drew Pitch (D-143).
+    RecipeGenerator::drawModule (recipe, 0x917C4433u, ModuleId::pitch);
 
     recipe.modules[static_cast<int> (ModuleId::glue)].active = true;
     recipe.orderLength = 0;
@@ -511,6 +514,10 @@ TEST_CASE ("The engine runs Pitch, and it shifts what comes out of the plugin", 
     pitch.params[0] = 14;                                     // +7 semitones, the top option
     pitch.params[1] = static_cast<std::uint16_t> (pitchParams[1].steps / 2);   // no detune
     pitch.params[2] = static_cast<std::uint16_t> (pitchParams[2].steps - 1);   // the most wet it can be
+
+    // The curve moves Mix; held still here, so the measurement is of the interval and not of the curve.
+    pitch.hasEdit[5] = true;
+    pitch.edited[5] = 0.0;
 
     ShuffleEngine engine;
     engine.prepare (48000.0, 256, 1);

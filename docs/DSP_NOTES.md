@@ -2277,3 +2277,91 @@ spätere Optimierung gemessen wird.
 | MC | Modulation wendet die Kurve auch frei laufend an | „Modulation ignoriert ihre Kurve, solange sie frei läuft" |
 | MD | Abweichung wieder pro Shaper statt pro Rezept | „Ein Rezept hat höchstens zwei Shaper-Raten" |
 | ME | Noise skaliert die Dezibel statt der linearen Verstärkung | „Die Kurve nimmt weg und legt nie zu" |
+
+## 18. Farb-Effekte — 24 Effekte, die den Klang verändern statt ihn zu bewegen (D-141)
+
+Ohne Web-Zugriff geschrieben, aus Wissen, den JUCE-Quellen und den Faderhaus-Plugins, deren DSP hier
+wiederverwendet wird (PB Frequency Shifter: Niemitalo-Allpasspaar; PB Formant Filter: Formanttabelle und
+TPT-SVF; PB Pitch Shifter / `PitchShifter`: Zwei-Tap-Verschiebung). Referenzen: Zavalishin (*The Art of VA
+Filter Design*, SVF), Smith (*PASP*, Kamm, FDN, Allpass), Dattorro (*Effect Design* 1–2, Chorus/Flanger),
+Puckette (*Theory and Technique*, Phase-Vocoder-Resynthese), Roads (*Microsound*, Granular).
+
+### 18.1 Was die Farb-Module sind (D-142; vorher eine Ebene, D-141)
+
+Seit D-142 spielen die vier Module Grain, Tone, Lo-Fi und Motion (`dsp/colour/ColourModule`) je einen der 24
+Effekte, den ihr Type wählt. Sie sind gewöhnliche `IEffectModule`: die Kette ordnet sie, blendet sie mit ihrem
+Mix und umgeht sie; im Modul liegt nur der Effekt (`ColourSlotProcessor`), der Pegelabgleich und die weiche
+Decke. Jeder Effekt hat drei Makros A/B/C (0..1) und eine taktsynchrone Kurve aus der Shape-Bibliothek, die A
+(als Delle) oder B (beidseitig um den Wert) bewegt. Amount zieht A, Mix und die Kurventiefe gegen null.
+
+```
+in ─► … ─► Farb-Modul ─► … ─► Glue
+            wet = fx(x) · Pegelabgleich · weiche Decke;   die Kette: out = x + Mix · (wet − x)
+```
+
+- **Pegelabgleich** pro Modul: RMS rein gegen RMS raus über 1.5 s, begrenzt auf −12/+6 dB, geglättet über 0.4 s.
+  Langsam genug, dass Pump und Chop ihren Rhythmus behalten.
+- **Weiche Decke** auf dem nassen Signal: unter 0.9 durchsichtig, darüber tanh gegen 1.0. Nichts aus einem Farb-Modul
+  überschreitet Vollaussteuerung (Test: Spitze ≤ 1.0 an allen Ecken aller Effekte).
+- **NaN/Inf**: Prüfung pro Block; nicht endlich → Reset des Effekts, Block verworfen, Debug-Assert.
+- **Determinismus**: Laufzeit-Zufall nur aus `hash(seed, fxId, sampleIndex, channel)`. Raster (Chop, Scatter,
+  Freeze-Takt, Pump-Zyklus) auf **ganzzahligen** Samplepositionen aus der Songposition (D-105). FFT-Rahmen an
+  `sampleIndex % hop == 0` ausgerichtet, nicht am Blockanfang. Test: 512er- und 61er-Blöcke bitgleich.
+- **Latenz 0**, konstant. Was nachläuft (FFT-Rahmen 2048, Körner), ist der Effekt, keine Latenz — dieselbe Lesart
+  wie beim Pitch-Modul (16).
+- **Speicher**: jeder Slot hält den Zustand aller 24 Effekte (Ring 3.2 s, FFT 2048, 8 Delaylines à 0.26 s, 16
+  SVF-Bänder), alles in `prepare`. Ein Wechsel des Effekts ist Konfiguration plus `reset`, keine Allokation.
+
+### 18.2 Die Effekte
+
+| Effekt | Hörbild | Aufbau | A / B / C |
+|---|---|---|---|
+| Freeze | ein Moment klingt als Fläche weiter | STFT 2048/512 Hann, Betrag eines Rahmens festhalten, Phase läuft mit Binfrequenz + Jitter | Anteil gehalten / Drift / Haltedauer 2–16 Viertel |
+| Smear | Spektrum verschmiert zu Nachhall-Wolke | gleiche STFT, Betrag gleitet mit Zeitkonstante, Nachbar-Bins geglättet, Zufallsphase | Zeit 0.08–3 s / Unschärfe / Neigung |
+| Scatter | Körner aus den letzten Takten, versetzt, Oktave/Quinte, rückwärts | Ring, pro Rasterzelle Entscheidung aus Hash | Chance / Tonhöhenstreuung / Zelle 1/32–1/8 |
+| Cloud | dichte Körnerwolke | bis 12 Körner, Start aus Hash pro Sample, Hann-Fenster, Panorama | Dichte 6–60/s / Tonhöhen / Korn 60–300 ms |
+| Chop | Rückwärts, Wiederholung, halbe Geschwindigkeit, Löcher auf dem Raster | Ring, Lesezeiger pro Zelle | Chance / Stimmung / 1/16 oder 1/8 |
+| Vowel | Vokalfilter, Formantverschiebung | 5 Formanten (Tabelle PB Formant Filter), SVF-Bandpässe | Fokus (Q) / Formant ×0.72–1.42, Kurve schiebt Vokal / Vokal |
+| Vocoder | Akkord in der Tonart spricht mit der Hüllkurve | 14 Bänder 120–7000 Hz, Analyse mono, Träger Sägezähne + Rauschen | stimmhaft/Rauschen / Akkordart / Release 15–235 ms |
+| Resonator | Kamm-Akkord in der Tonart klingt mit | 3–4 Kämme pro Kanal auf Akkordtönen, Dämpfung im Rücklauf, tanh im Loop | Rückkopplung 0.80–0.985 / Helligkeit / Akkordart |
+| Ring | Ringmodulation auf dem Grundton | Sinus→weich geclippt, R 90° versetzt | Tiefe / Form / Oktave 2–4 |
+| Shift | Frequenzverschiebung, Barber-Pole mit Rückkopplung | Niemitalo-Allpasspaar, analytisches Signal | 3–400 Hz exponentiell / Rückkopplung / Richtung + Spreizung |
+| Crush | Aliasing, wenige Bit | Sample-and-Hold mit gebrochenem Faktor ohne Antialiasing, Quantisierung | Faktor 1–32 / Bits 12–3 / Ton |
+| Radio | Mittelwellen-Band, Sättigung, Wackeln | HP 380 + LP 1.7–4.3 kHz, tanh, AM 4.3 Hz, Knistern aus Hash | Drive / Wackeln / Band |
+| Phone | Telefonband, hart | HP 350–700, LP 3.4–2.2 kHz, Clip, Bitreduktion | Drive / Enge / Körnung |
+| Warble | Bandleiern | modulierte Verzögerung 8 ms + Wow + Flutter, Zeit aus Songposition | Wow 0.5–6 ms / Flutter / Wow-Rate 0.3–2.5 Hz |
+| Fold | Wavefolder, metallisch | Sinusfalter, DC-Hochpass 20 Hz, Ton-Tiefpass | Drive 1–10 / Bias / Ton |
+| Multiband | drei Bänder getrennt verzerrt | SVF-Weichen 120–400 Hz und 1.5–4 kHz | Drive / Neigung tief↔hoch / Weichenlage |
+| Exciter | Obertöne oben | Hochpass 2–8 kHz, tanh + Quadrat, zweiter Hochpass gegen DC | Menge / Frequenz / gerade Anteile |
+| Sub | Suboktave | Flip-Flop-Teiler auf tiefpassgefilterter Spur × Hüllkurve, zweistufig tiefpassgefiltert | Pegel / Cutoff 60–160 Hz / Spurfilter |
+| Octaver | Oktave hoch und tief dazu | Zwei-Tap-Verschiebung je Richtung und Kanal | hoch / tief / Korn 25–75 ms |
+| Ensemble | breite Streicher-Schwebung | 3 Stimmen pro Seite 9–17.5 ms, eigene Raten, M/S-Breite | Tiefe / Breite / Rate |
+| Jet | Flanger/Phaser mit viel Rückkopplung | Flanger 0.3–6 ms (Feedback ±), Phaser 8 Allpässe 200–3000 Hz | Rückkopplung / Art / Zyklus 2–8 Viertel |
+| Shimmer | Hall mit Oktave darüber | FDN 4 Linien Hadamard, +12-Verschiebung in den Eingang | Nachhall 2–10 s / Shimmer / Größe |
+| Gated | 80er Gated Reverb | dasselbe FDN, kurz, Tor öffnet auf Transienten, hält 1/16–1/4 | Dichte/Nachhall / Torlänge / Größe |
+| Pump | Sidechain-Pumpen | Verstärkungskurve auf dem Beat, 4 ms Anstieg, dann Rückkehr mit Exponent | Tiefe / Kurve / Zyklus 1/8–1/2 |
+
+**Schon vorhanden und nicht doppelt gebaut:** Phaser/Flanger/Chorus (Modulation), Pumpen per RampDown (Gate),
+Tonhöhe ±7 (Pitch). Die Ebene ergänzt die extremen Fassungen (Jet, Pump mit Kurve, Octaver), weil die Module
+absichtlich maßvoll bleiben.
+
+### 18.3 Fallstricke
+
+- **Feedback**: Resonator, Shift, Jet, Shimmer laufen mit tanh im Rücklauf; Resonator-Feedback endet bei
+  0.985. Shimmer-Feedback ist Hadamard × RT60-Verstärkung < 1, der Oktav-Einspeisepfad läuft über tanh.
+- **Aliasing**: Fold und Crush aliasen. Bei Crush ist das der Effekt; bei Fold dämpft der Ton-Tiefpass, ein
+  Oversampling wäre eine zweite Latenzquelle und ist bewusst nicht da.
+- **DC**: Fold (Hochpass 20 Hz), Exciter (zweiter Hochpass), Pump/Chop haben keinen DC-Pfad.
+- **Zipper**: Koeffizienten der Filter alle 32 Samples, Makros sind pro Sample moduliert; Colour wirkt über
+  geglättete Slot-Blenden (50 ms).
+- **Reset**: Wechsel des Effekts setzt den Slot zurück; ein neues Rezept kommt über die Kreuzblende (D-21) in
+  einer frisch zurückgesetzten Kette an.
+- **Denormals**: `ScopedNoDenormals` steht in `ShuffleEngine::process`; die Stufe läuft darin.
+
+### 18.4 Wie getestet wird
+
+`tests/ColourTests.cpp`: endliche Ausgabe und Spitze ≤ 1.0 für jeden Effekt an fünf Ecken der Makros mit voller
+Modulation; Pegel nach 1 s innerhalb −15/+6 dB des Eingangs (Pump, Chop, Gated nur nach oben begrenzt); jeder
+Effekt verändert das Signal messbar; gleiche Seeds bitgleich bei 512er- und 61er-Blöcken; zehn Schritte des
+Shuffle-Wegs unterscheiden sich spektral um mehr als 1 dB; die mittlere Spektraländerung steigt mit Colour
+0 → 0.3 → 0.6 → 1; bei ihrem eigenen Default färbt Subtle weniger als Dirty und Chaos.

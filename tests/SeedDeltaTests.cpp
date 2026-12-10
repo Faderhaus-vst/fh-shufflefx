@@ -79,7 +79,9 @@ ModuleId firstWithParams (const Recipe& recipe)
     {
         const auto module = static_cast<ModuleId> (recipe.order[i]);
 
-        if (module != ModuleId::glue && module != ModuleId::time && paramTable (module).count > 0)
+        // Not a colour module: its macros span 0..1 already, so no value lies beyond what is drawn (D-142).
+        if (module != ModuleId::glue && module != ModuleId::time && ! isColourModule (module)
+            && paramTable (module).count > 0)
             return module;
     }
 
@@ -293,7 +295,9 @@ TEST_CASE ("A re-roll is resolved into values, not a counter", "[delta]")
 
         const auto a = paramValue (sent, module, p);
         const auto b = paramValue (received, module, p);
-        const auto range = delta::editRange (recipe, module, p);
+        // The range of what was sent: a re-roll may change the type, and with it the range a cutoff or a
+        // decay is quantised over.
+        const auto range = delta::editRange (sent, module, p);
 
         INFO (table.specs[p].name << ": sent " << a << ", received " << b);
         CHECK (std::abs (a - b) <= (range.maximum - range.minimum) / 4095.0);

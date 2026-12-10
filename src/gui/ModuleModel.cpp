@@ -70,6 +70,22 @@ void addParamFields (std::vector<Field>& fields, const Recipe& recipe, const Rec
         Field field;
         field.key = spec.name;
         field.label = juce::String (spec.name).toUpperCase();
+
+        // A colour module's three macros mean what its effect makes of them: Freeze, Drift and Length for
+        // Freeze, Rate, Bits and Tone for Crush (D-142). The key stays "A", which is what an override stores.
+        if (isColourModule (module) && i >= colourParam::a && i <= colourParam::c)
+        {
+            const auto typeValue = [&]
+            {
+                if (stored != nullptr)
+                    if (const auto found = stored->params.find ("Type"); found != stored->params.end())
+                        return juce::roundToInt (found->second);
+
+                return static_cast<int> (recipe.param (module, colourParam::type));
+            }();
+
+            field.label = juce::String (colour::macroName (colourFxFor (module, typeValue), i - colourParam::a)).toUpperCase();
+        }
         field.range = editRange (recipe, module, i);
         field.logarithmic = spec.mapping == Mapping::logarithmic && spec.kind == ParamKind::ranged;
         field.steps = spec.kind == ParamKind::choice ? spec.steps : 0;
@@ -291,6 +307,20 @@ juce::String variantText (const Recipe& recipe, ModuleId module)
         case ModuleId::delay:      return choiceLabel (recipe, module, 0, delayTimeLabels, numDelayTimes);
         case ModuleId::reverb:     return choiceLabel (recipe, module, 0, reverbTypeLabels, 3);
 
+        case ModuleId::grain: case ModuleId::tone: case ModuleId::lofi: case ModuleId::motion:
+        {
+            const auto fx = colourFxFor (module, static_cast<int> (recipe.param (module, colourParam::type)));
+
+            juce::String text = info (fx).name;
+
+            // The tonal effects say which key they are in; everything else has no key to show.
+            if (fx == ColourFx::vocoder || fx == ColourFx::resonator || fx == ColourFx::ring)
+                text << " " << keyLabels[juce::jlimit (0, 11, static_cast<int> (recipe.param (module, colourParam::key)))]
+                     << (recipe.param (module, colourParam::scale) == 1 ? "m" : "");
+
+            return text;
+        }
+
         case ModuleId::pitch:
         {
             const auto option = juce::jlimit (0, numSemitones - 1, static_cast<int> (recipe.param (module, 0)));
@@ -461,6 +491,10 @@ juce::String moduleDescription (ModuleId module)
         case ModuleId::delay:      return pb::tr ("desc.delay");
         case ModuleId::reverb:     return pb::tr ("desc.reverb");
         case ModuleId::pitch:      return pb::tr ("desc.pitch");
+        case ModuleId::grain:      return "Freeze, Smear, Scatter, Cloud, Chop";
+        case ModuleId::tone:       return "Vowel, Vocoder, Resonator, Ring, Shift, Sub";
+        case ModuleId::lofi:       return "Crush, Radio, Phone, Warble, Fold";
+        case ModuleId::motion:     return "Ensemble, Jet, Shimmer, Gated, Pump";
         case ModuleId::glue:       return {};
     }
 

@@ -5,7 +5,9 @@
 #include "core/ChainState.h"
 #include "core/Recipe.h"
 #include "core/UndoHistory.h"
+#include "core/Variety.h"
 #include "dsp/ScopeTap.h"
+#include "dsp/QualityCheck.h"
 #include "dsp/ShuffleEngine.h"
 #include "persist/Favorites.h"
 #include "persist/History.h"
@@ -60,7 +62,7 @@ public:
     juce::String getModifiedSeedText() const;
 
     /** Message thread. Takes a seed string **or a modified seed**; returns false and changes nothing if it
-        does not parse. A delta that fails its checksum takes the whole string down with it: half a delta
+        does not parse. Locked, added and removed modules keep what they hold (D-140). A delta that fails its checksum takes the whole string down with it: half a delta
         would be a chain nobody can name (docs/SEED_FORMAT.md). */
     bool setSeedText (const juce::String& text);
 
@@ -123,8 +125,12 @@ public:
         (D-118). */
     std::vector<persist::Favorites::Entry> getFavorites() const { return favorites.all(); }
 
-    /** Keeps the current chain, edits and all, under a name. Returns whether it arrived. */
+    /** Keeps the current chain, edits and locks and all, under a name. Returns whether it arrived. */
     bool saveFavorite (const juce::String& name);
+
+    /** Loads a favourite: the saved chain with its locks when it has one, otherwise its seed string through
+        `setSeedText` (D-140). Returns false and changes nothing when neither parses. Message thread. */
+    bool loadFavorite (const persist::Favorites::Entry& entry);
 
     bool removeFavorite (const juce::String& name) { return favorites.remove (name); }
 
@@ -161,6 +167,9 @@ public:
 
     const Parameters& getParameterHandles() const noexcept { return parameters; }
 
+    /** The generator version of the current seed. */
+    int getSeedVersion() const noexcept { return seedVersion; }
+
 private:
     /** Regenerates the recipe from the current seed and hands it to the engine. Message thread. */
     void refreshRecipe();
@@ -185,6 +194,17 @@ private:
     Parameters parameters;
 
     std::uint32_t seedValue = 0;
+
+    /** The generator version the seed was drawn with. A seed keeps its version through edits and mode
+        changes; only SHUFFLE moves to the current one (D-141). */
+    int seedVersion = currentGeneratorVersion;
+
+    /** The fingerprints of the last results, for the near-duplicate check in `shuffle` (D-141). */
+    variety::History varietyHistory;
+
+    /** Renders shuffle candidates offline (D-143). Made on the first shuffle: it holds a whole engine. */
+    std::unique_ptr<quality::Pool> qualityChecker;
+
     Recipe recipe;
     Recipe effective;
 

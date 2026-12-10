@@ -2,7 +2,7 @@
 #pragma once
 
 // FH Kit: Mehrsprachigkeit (Englisch Standard, Deutsch wählbar) für alle FH-Plugins.
-// Anleitung zum Umstellen eines Plugins: "D:\Claude Projekte\FH Kit\I18N.md".
+// Anleitung zum Umstellen eines Plugins: I18N.md im FH Kit.
 //
 //  Wörterbuch: Einträge { Schlüssel, Englisch, Deutsch } (UTF-8). Das Kit bringt seine eigenen mit
 //  (Preset-Leiste, Bypass, Latenz, Einstellungen, gängige Preset-Kategorien), jedes Plugin seine in

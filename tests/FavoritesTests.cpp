@@ -9,6 +9,7 @@
 
 #include "persist/Favorites.h"
 #include "persist/History.h"
+#include "persist/StateChunk.h"
 
 using namespace shufflefx;
 
@@ -176,4 +177,41 @@ TEST_CASE ("Nothing rejected, nothing written", "[favorites]")
     CHECK (! favorites.add ("", "V3-AAAA-AAA", someMoment));
     CHECK (! favorites.add ("A", "", someMoment));
     CHECK (! temporary.file().existsAsFile());
+}
+
+TEST_CASE ("A favourite keeps the chain with its locks, and older rows still read", "[favorites][locks]")
+{
+    // The seed string carries no lock (D-117), so a favourite stores the chain beside it (D-140). Rows from
+    // before, and stars on history rows, have no chain and load as a seed string.
+    TemporaryFolder temporary;
+
+    ChainState state;
+    state.seed = "V3-K7M3-QX9";
+    state.overrides.modules["filter"].locked = true;
+    state.overrides.modules["filter"].place = 2;
+    state.overrides.modules["filter"].params["Cutoff"] = 840.0;
+    state.overrides.modules["reverb"].removed = true;
+    state.overrides.order = { "time", "filter", "delay" };
+
+    temporary.file().replaceWithText (R"([{"name":"Alt","seedString":"V3-AAAA-AAA","created":1}])");
+
+    persist::Favorites favorites (temporary.file());
+    REQUIRE (favorites.add ("Mit Schloss", "V3-K7M3-QX9", someMoment, persist::toJson (state)));
+    REQUIRE (favorites.add ("Stern", "V3-BBBB-BBB", someMoment + 1));
+
+    const auto all = favorites.all();
+    REQUIRE (all.size() == 3);
+
+    CHECK (all[0].name == "Stern");
+    CHECK (all[0].chain.isEmpty());
+    CHECK (all[2].name == "Alt");
+    CHECK (all[2].chain.isEmpty());
+
+    REQUIRE (all[1].name == "Mit Schloss");
+    ChainState back;
+    REQUIRE (persist::fromJson (all[1].chain, back) == persist::ParseResult::ok);
+    CHECK (back == state);
+
+    // Stored as an object in the file, not as text inside text.
+    CHECK (juce::JSON::parse (temporary.file().loadFileAsString())[1].getProperty ("chain", {}).isObject());
 }

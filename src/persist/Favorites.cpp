@@ -27,6 +27,10 @@ std::vector<Favorites::Entry> parse (const juce::String& json)
                 entry.seedString = object->getProperty ("seedString").toString();
                 entry.created = static_cast<juce::int64> (object->getProperty ("created"));
 
+                // Stored as an object, so the file stays readable; handed on as the text StateChunk reads.
+                if (const auto chain = object->getProperty ("chain"); chain.isObject())
+                    entry.chain = juce::JSON::toString (chain, true);
+
                 // A line without a name or a seed is not an entry. The file is on disk and a user can edit
                 // it; half a favourite would be a row that does nothing when clicked.
                 if (entry.name.isNotEmpty() && entry.seedString.isNotEmpty())
@@ -46,6 +50,9 @@ juce::String toJson (const std::vector<Favorites::Entry>& entries)
         object->setProperty ("name", entry.name);
         object->setProperty ("seedString", entry.seedString);
         object->setProperty ("created", entry.created);
+
+        if (const auto chain = juce::JSON::parse (entry.chain); chain.isObject())
+            object->setProperty ("chain", chain);
 
         array.add (juce::var (object));
     }
@@ -95,7 +102,8 @@ std::vector<Favorites::Entry> Favorites::all() const
     return path.existsAsFile() ? parse (path.loadFileAsString()) : std::vector<Entry> {};
 }
 
-bool Favorites::add (const juce::String& name, const juce::String& seedString, juce::int64 created)
+bool Favorites::add (const juce::String& name, const juce::String& seedString, juce::int64 created,
+                     const juce::String& chain)
 {
     if (name.isEmpty() || seedString.isEmpty())
         return false;
@@ -121,7 +129,7 @@ bool Favorites::add (const juce::String& name, const juce::String& seedString, j
                                    [&name] (const Entry& entry) { return entry.name == name; }),
                    entries.end());
 
-    entries.insert (entries.begin(), { name, seedString, created });
+    entries.insert (entries.begin(), { name, seedString, created, chain });
 
     return writeAtomically (path, toJson (entries));
 }

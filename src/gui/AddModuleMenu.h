@@ -27,7 +27,7 @@ public:
     static constexpr int width = 432;
 
     juce::Rectangle<int> panelBounds() const noexcept;
-    juce::Rectangle<int> itemBounds (int index) const noexcept;   ///< index 0..10 = ModuleId
+    juce::Rectangle<int> itemBounds (int index) const noexcept;   ///< index 0..14 = ModuleId
     juce::Rectangle<int> closeBounds() const noexcept;
     bool isAvailable (ModuleId module) const noexcept;
 

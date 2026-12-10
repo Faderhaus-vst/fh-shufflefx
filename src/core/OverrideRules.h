@@ -26,13 +26,24 @@ RecipeGenerator::Locks locksFor (const Overrides& stored, const Recipe& previous
     - **Bypass is not an override.** It is project state and it is cleared (D-29.4).
     - **Edited parameters lapse unless the module is locked.** The table says an unlocked module is rolled
       again and its override falls away; keeping the values would make the shuffle a half shuffle.
-    - Everything else - locks, added, removed - is what the user asked to keep, and it stays. */
+    - **Removed lapses** (D-142): taking a module out holds for the result in front of the user, and the
+      next shuffle may draw it again.
+    - **The dragged order lapses** (D-142): the unlocked modules are ordered anew; a locked module keeps
+      the place its lock holds, which a drag updates.
+    - Locks and added modules are what the user asked to keep, and they stay. */
 Overrides afterShuffle (const Overrides& stored);
 
 /** What SHUFFLE does to the overrides: `afterShuffle`, after first writing the current values of every
     module that was added by hand and not yet locked into its override. An added module carries the automatic
     lock, and a lock holds the sound, not only the name (D-134). `effective` is the recipe that plays now. */
 Overrides forShuffle (const Overrides& stored, const Recipe& effective);
+
+/** What loading a seed string does to the overrides (D-140): the pasted seed brings its own edits, and
+    **what the user holds stays held**, exactly as through a shuffle. A locked, added or removed module keeps
+    its override - values, place and all - whatever the seed says about it; a hand-dragged order stays
+    unless the seed brings one. Everything else comes from `loaded`. Without a lock this is `loaded`, apart
+    from a dragged order. `effective` is the recipe that plays now. */
+Overrides forSeedLoad (const Overrides& stored, const Recipe& effective, const Overrides& loaded);
 
 /** Whether a locked module ended up where it asked to be (DESIGN.md 8, D-113).
 
@@ -46,7 +57,8 @@ bool lockWasHonoured (const Overrides& stored, const Recipe& previous, const Rec
 // They live here rather than in the bar because they are rules, not drawing, and because a rule that only
 // exists inside a mouse handler cannot be tested without a mouse.
 
-/** Takes a module out of the chain. An implicit lock: the next shuffle keeps it out (DESIGN.md 10.2). */
+/** Takes a module out of the chain, for this result only: re-rolls, edits and locks elsewhere keep it out,
+    the next shuffle may draw it again (D-142). Any lock on it goes with it. */
 void remove (Overrides& stored, ModuleId module);
 
 /** Puts a module in, with the values its sub-seed holds. An implicit lock as well. */

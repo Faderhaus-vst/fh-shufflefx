@@ -1,6 +1,6 @@
 # FH ShuffleFX
 
-Rolls a tasteful effect chain from a seed (time, shaper, delay, reverb, filter ...) - all editable.
+Rolls a colourful, good-sounding effect chain from a seed: chain recipes per style, a listening check on every shuffle, colour modules (grain, tone, lo-fi, motion) next to time, gate, filter, drive, delay and reverb - all editable.
 
 ![FH ShuffleFX](docs/screenshot.png)
 

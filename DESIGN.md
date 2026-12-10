@@ -104,6 +104,9 @@ V1-K7M3-QXE*7FA2C1     Modified Seed (Seed + Base32-kodiertes Override-Delta)
   Modus-Dropdown schreibt genau diese 2 Bit um, die unteren 30 Bit bleiben unverändert („derselbe Wurf in
   anderem Charakter", Modi direkt vergleichbar). Ergebnis ist ein neuer Seed-String mit History-Eintrag,
   undo-fähig. Umgekehrt setzt eine Seed-Eingabe das Dropdown (D-04).
+- **Version 7 (D-142)**: die 24 Farb-Effekte sind vier Module der Kette (5.3); das Rezept jedes Seeds ändert
+  sich damit. Ein Seed behält seine Version durch Änderungen, Modus-Wechsel und Laden; nur SHUFFLE springt
+  auf die aktuelle. (Version 6 hatte sie als eigene Ebene, D-141.)
 - Eingabe ist case-insensitiv, Bindestriche optional. Der Decoder nimmt `O`→`0` und `I`/`L`→`1` tolerant an.
   Ein fehlendes `V1-`-Präfix wird als aktuelle Version gelesen, damit ein blanker Seed-Körper einfügbar ist (D-30).
 - Modus-Zuordnung der oberen 2 Bit: `0 = Subtle, 1 = Rhythmic, 2 = Dirty, 3 = Chaos`. Die Zahlen sind Teil des
@@ -481,7 +484,48 @@ FDN (4–8 Lines) für Room/Hall nach v1; Generator und Golden-Datei sind davon 
 
 ---
 
-## 6. Shape-Bibliothek
+### 5.3 Farb-Module (D-142, vorher Farb-Ebene D-141)
+
+24 färbende Effekte, verteilt auf **vier normale Module** der Kette, Klasse *Farbe* (mehrere gleichzeitig
+erlaubt, wie Raum). Jedes hat einen **Type**, der einen seiner Effekte wählt — wie Distortion oder Reverb:
+
+| Modul | Typen |
+|---|---|
+| Grain | Freeze, Smear, Scatter, Cloud, Chop |
+| Tone | Vowel, Vocoder, Resonator, Ring, Shift, Sub, Octaver |
+| Lo-Fi | Crush, Radio, Phone, Warble, Fold, Multiband, Exciter |
+| Motion | Ensemble, Jet, Shimmer, Gated, Pump |
+
+Gleiche Parametertabelle für alle vier (`colourParam`): Type, A, B, C (Makros; ihre Bedeutung hängt vom Typ ab
+und steht im Panel als Name, z. B. FREEZE/DRIFT/LENGTH), Mix, Shape, Shape rate, Shape depth, Shape phase,
+Target (Kurve auf A oder B), Key (C…B), Scale (Dur/Moll). Resonator, Ring und Vocoder spielen in der Tonart;
+Key und Scale sind **ein Wurf pro Seed**, alle Farb-Module eines Seeds stehen in derselben Tonart. Sie sind
+verschiebbar, entfernbar, sperrbar, hinzufügbar und in jedem Wert editierbar wie jedes Modul; Amount zieht
+A, Mix und die Kurventiefe gegen null. Im Modul: Pegelabgleich auf den Eingang (−12/+6 dB, 1.5 s) und eine
+weiche Decke, danach blendet die Kette wie überall.
+
+**Was der Modus für die Farbe bedeutet** — drei Stellen, alle zum Nachstimmen:
+
+- **Wie oft**: die Modul-Gewichte (7.2), letzte vier Spalten. Subtle wenig (Tone, Motion), Rhythmic Grain und
+  Motion, Dirty Lo-Fi, Chaos alle vier häufig. Farb-Module konkurrieren mit den übrigen um Plätze und Budget.
+- **Welcher Effekt**: der Type wird mit den Modus-Gewichten aus `colourFxInfo` gezogen (Subtle bevorzugt
+  Exciter, Ensemble, Warble, Shimmer, Vowel, Resonator, Sub; Rhythmic Chop, Pump, Scatter, Gated, Jet; Dirty
+  Crush, Fold, Multiband, Radio, Phone, Ring; Chaos Freeze, Smear, Scatter, Cloud, Vocoder, Shift, Octaver).
+- **Wie stark und wie bewegt** (`colourProfileFor`):
+
+| Modus | Stärke A | Mix | Kurve an | Kurventiefe |
+|---|---|---|---|---|
+| Subtle | 8–30 % | 25–50 % | 45 % | 10–35 % |
+| Rhythmic | 21–55 % | 40–80 % | 85 % | 40–90 % |
+| Dirty | 38–80 % | 45–85 % | 70 % | 25–70 % |
+| Chaos | 50–100 % | 60–100 % | 95 % | 40–100 % |
+
+Reihenfolge außerhalb von Chaos: Grain vor Lo-Fi vor Motion (Regeln aus 8).
+
+**Abwechslung:** SHUFFLE verwirft Ergebnisse, die den letzten acht zu ähnlich sind (Fingerabdruck aus Modulen
+mit Typ, die Farb-Module eingeschlossen, Jaccard ≥ 0.5), höchstens 16 Kandidaten auf dem festen Weg von `nextForShuffle`.
+
+
 
 Kurven über einen Zyklus (0–1), gewürfelt wird der Archetyp, dann Variation.
 
@@ -575,6 +619,15 @@ zurückhaltend ist, häufig, wo er es nicht ist — eine Stufe milder, weil eine
 etwas Dreck. Sie steht ausdrücklich zum Gegenhören an, zusammen mit den übrigen Gewichten.
 
 ### 7.2 Auswahl-Algorithmus
+
+> **Seit D-143 (Version 8) wählt der Generator über Ketten-Archetypen.** Ein Seed zieht zuerst eine
+> Ketten-Idee seines Modus (`archetype`), eine kurze Liste von Plätzen in musikalischer Reihenfolge — etwas,
+> das schneidet oder zerhackt, Dreck, Spektrum, Bewegung, am Ende Raum oder Zeit. Jeder Platz nennt die Module,
+> die ihn füllen dürfen; die Modus-Gewichte aus 7.1 wählen unter ihnen (`archetypeSlot + Platz`). Jede Idee
+> hat mindestens einen färbenden Platz und endet in Raum oder Zeit, höchstens ein harter Verzerrer, höchstens
+> zwei Farb-Module. Budget, Klassen, Limit und gesperrte Module gelten weiter wie unten; die Zielanzahl unten
+> wird nicht mehr benutzt, die Länge der Idee ersetzt sie. Danach Sweet Spots je Modus und die
+> Reihenfolge nach Stufen (8). Nach jedem SHUFFLE hört die Klangprüfung jeden Kandidaten an (alles in D-143).
 
 Die **Zielanzahl** aus Schritt 2 von 4.3 bestimmt, wie viele Module aufgenommen werden; das Budget ist
 nur noch eine Obergrenze und kein Antrieb (D-49). Wird die Zielanzahl wegen Budget oder Klassenkonflikten
@@ -930,9 +983,10 @@ das ist pro Host verschieden. Ein Chunk der Version 1 lädt weiter; seine `amoun
 | Nutzeraktion vorher | Beim nächsten Shuffle |
 |---|---|
 | Modul manuell hinzugefügt | bleibt, implizit gelockt, **mit seinen Werten** (D-134) |
-| Modul manuell entfernt | bleibt draußen, implizit gelockt |
+| Modul manuell entfernt | **darf wieder vorkommen**: Entfernen gilt nur für das aktuelle Ergebnis (D-142). Innerhalb desselben Seeds bleibt es draußen |
+| Reihenfolge von Hand gezogen (Modul ungelockt) | wird neu gewürfelt; nur gesperrte Module behalten ihren Platz (D-142) |
 | Parameter editiert (Modul ungelockt) | Modul wird neu gewürfelt, Override verfällt |
-| Modul explizit gelockt | bleibt in der Kette und behält seine Position, **soweit die Regeln aus 8 das zulassen**, und **alles, was es spielt**: Typ, Modus, jede Auswahl, Slots, Rate, jeden Wert (D-135) |
+| Modul explizit gelockt | wird **nicht neu gewürfelt**: bleibt in der Kette, an dem Platz, den der Nutzer ihm gegeben hat (auch per Ziehen, D-137), und behält **alles, was es spielt**: Typ, Modus, jede Auswahl, Slots, Rate, jeden Wert (D-135). Verschieben und Bearbeiten bleiben erlaubt und werden gehalten (D-142) |
 | Bypass | ist kein Override, wird beim Shuffle aufgehoben |
 
 Implizite Locks werden in der GUI gedämpft dargestellt und sind mit einem Klick lösbar. „Unlock all"
@@ -959,8 +1013,10 @@ verschiedene Dinge.
 nach jeder Änderung den vollständigen Satz seiner Werte im Override (`overrides::holdLocks`, aufgerufen in
 `refreshRecipe`). Damit kann nichts, was den Seed später bewegt — Shuffle, Stil-Wechsel — einen Teil davon neu
 würfeln. RESET und der Doppelklick auf einen Wert setzen ein gesperrtes Modul auf das zurück, was der
-**aktuelle** Seed würfelt, und das Schloss hält ab dann diesen Stand. Ein Seed-String trägt kein Schloss:
-ein geladener Favorit kommt mit seinen Werten, aber ungesperrt.
+**aktuelle** Seed würfelt, und das Schloss hält ab dann diesen Stand. Ein Seed-String trägt kein Schloss
+(D-117), **lässt aber gesperrte Teile in Ruhe**: beim Laden eines Seeds behalten gesperrte, hinzugefügte und
+entfernte Module ihren Override wie bei einem Shuffle (`overrides::forSeedLoad`, D-140). Ein Favorit speichert
+die ganze Kette mit ihren Schlössern (`chain`) und kommt beim Laden so zurück, wie er gespeichert wurde.
 
 **Was ein Lock hält, hält es vollständig** (D-134). Das Schloss schreibt alle Werte in den Override,
 bei Time auch die **Anzahl der Slots** (`slots`), und `applyTo` setzt bei Time zuerst die Modi und dann
@@ -1305,7 +1361,7 @@ deutschen; die englischen stehen im Wörterbuch.
 | Was | Wo | Format |
 |---|---|---|
 | Projekt-Zustand | State-Chunk (FL-Projekt) | JSON, siehe 10.1 |
-| Favoriten | `~/Library/Application Support/ShuffleFX/favorites.json` | `[{name, seedString, created}]` |
+| Favoriten | `~/Library/Application Support/ShuffleFX/favorites.json` | `[{name, seedString, created, chain}]`; `chain` = Projekt-State samt Locks, fehlt beim Stern im Verlauf (D-140) |
 | History | `~/Library/Application Support/ShuffleFX/history.jsonl` | eine Zeile pro Shuffle, max. 500, älteste fallen weg |
 
 Schreiben immer atomar (`.tmp` → rename). Beim Start Backup `favorites.backup.json`. Der Ordner wird über

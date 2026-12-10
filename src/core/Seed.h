@@ -22,7 +22,7 @@ juce::String toString (Mode mode);
 /** The generator version this build produces. Versions that were ever released must stay renderable
     (DESIGN.md 4.1). Version 1 was never released, so it is retired rather than preserved: a "V1-" string
     still parses, but it renders with the current rules (D-74). */
-inline constexpr int currentGeneratorVersion = 5;
+inline constexpr int currentGeneratorVersion = 8;
 
 namespace seed
 {

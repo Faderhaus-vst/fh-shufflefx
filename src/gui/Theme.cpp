@@ -1,4 +1,5 @@
 #include "gui/Theme.h"
+#include "core/Recipe.h"
 
 #include "ShuffleFXFonts.h"
 
@@ -42,16 +43,20 @@ juce::Font fontFor (juce::Typeface::Ptr face, float cssPixels)
 
 juce::Colour moduleColour (int moduleIndex) noexcept
 {
-    // TIME, GATE, FILTER, CHARACTER, DISTORTION, NOISE, SPACE, MODULATION, DELAY, REVERB, PITCH, GLUE
+    // TIME, GATE, FILTER, CHARACTER, DISTORTION, NOISE, SPACE, MODULATION, DELAY, REVERB, PITCH,
+    // GRAIN, TONE, LO-FI, MOTION (the colour modules, D-142), GLUE
     static const juce::Colour colours[] =
     {
         juce::Colour (0xffffb224), juce::Colour (0xfff2e36b), juce::Colour (0xff5b8cff),
         juce::Colour (0xffd9a066), juce::Colour (0xffff6a3d), juce::Colour (0xffc9ccd2),
         juce::Colour (0xff9db0c8), juce::Colour (0xff7be0a0), juce::Colour (0xff3fb8a8),
-        juce::Colour (0xffb48cff), juce::Colour (0xffff7eb6), juce::Colour (0xffe8e2d0)
+        juce::Colour (0xffb48cff), juce::Colour (0xffff7eb6),
+        juce::Colour (0xff8fd3ff), juce::Colour (0xffe6a8ff), juce::Colour (0xffc8b47a), juce::Colour (0xff5fe3d6),
+        juce::Colour (0xffe8e2d0)
     };
 
-    return colours[juce::jlimit (0, 11, moduleIndex)];
+    static_assert (std::size (colours) == numModules);
+    return colours[juce::jlimit (0, numModules - 1, moduleIndex)];
 }
 
 juce::Font condensedFont (float cssPixels, Weight weight)

@@ -10,12 +10,16 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <cmath>
+
 #include "core/OverrideRules.h"
 #include "core/RecipeGenerator.h"
 #include "core/Seed.h"
 #include "core/SeedDelta.h"
 #include "gui/ModuleModel.h"
+#include "persist/Favorites.h"
 #include "persist/Preset.h"
+#include "persist/StateChunk.h"
 
 using namespace shufflefx;
 
@@ -49,6 +53,40 @@ struct Chain
         stored = overrides::forShuffle (stored, effective);
         refresh();
     }
+
+    /** What `ShuffleFXProcessor::setSeedText` does: a seed string, plain or modified (D-140). */
+    bool load (const juce::String& text)
+    {
+        delta::Parsed parsed;
+        delta::ParseResult deltaResult {};
+
+        if (delta::fromString (text, parsed, deltaResult) != seed::ParseResult::ok
+            || (parsed.hadDelta && deltaResult != delta::ParseResult::ok))
+            return false;
+
+        seed = parsed.seedValue;
+        stored = overrides::forSeedLoad (stored, effective, parsed.overrides);
+        refresh();
+        return true;
+    }
+
+    /** What `ShuffleFXProcessor::loadFavorite` does with a favourite that carries its chain (D-140). */
+    bool loadChain (const juce::String& json)
+    {
+        ChainState state;
+        seed::Parsed parsed;
+
+        if (persist::fromJson (json, state) != persist::ParseResult::ok
+            || seed::parse (state.seed, parsed) != seed::ParseResult::ok)
+            return false;
+
+        seed = parsed.value;
+        stored = state.overrides;
+        refresh();
+        return true;
+    }
+
+    juce::String chainJson() const { return persist::toJson (ChainState { seed::toString (seed), stored }); }
 
     std::uint32_t seed;
     Overrides stored;
@@ -707,4 +745,197 @@ TEST_CASE ("The rack shows what a locked module plays, not what the seed rolled"
     }
 
     CHECK (checked > 40);
+}
+
+TEST_CASE ("Loading a seed leaves what is locked alone", "[locks][seed]")
+{
+    // D-135 named it open: a seed string carries no lock (D-117), and loading one replaced every override,
+    // so a locked module lost its values and its padlock. A seed respects what the user holds, exactly as a
+    // shuffle does (D-140): locked, added and removed modules keep what they have, the rest is the seed's.
+    auto locked = 0, added = 0, removed = 0;
+
+    for (std::uint32_t value = 1; value < 200; value += 3)
+    {
+        const Chain start (value * 2654435761u + 41u);
+        const auto other = seed::toString (seed::nextForShuffle (start.seed * 7u + 3u));
+
+        for (int i = 0; i < numEffectModules; ++i)
+        {
+            const auto module = static_cast<ModuleId> (i);
+            INFO ("seed " << value << ", module " << info (module).displayName << ", loaded " << other);
+
+            Chain chain = start;
+
+            if (start.effective.isActive (module))
+            {
+                overrides::toggleLock (chain.stored, chain.effective, module);
+                chain.refresh();
+                ++locked;
+            }
+            else
+            {
+                overrides::add (chain.stored, module);
+                chain.refresh();
+                ++added;
+            }
+
+            const auto before = soundOf (chain.effective, module);
+
+            // A plain seed, then the same seed with an edit of its own on this module: the lock wins.
+            REQUIRE (chain.load (other));
+            REQUIRE (overrides::isLocked (chain.stored, module));
+            REQUIRE (chain.effective.isActive (module));
+            CHECK (soundOf (chain.effective, module) == before);
+
+            Chain sender (chain.seed);
+            if (sender.effective.isActive (module) && module != ModuleId::time)
+            {
+                const auto spec = paramTable (module).specs[0];
+                if (spec.kind == ParamKind::ranged)
+                {
+                    const auto range = paramRange (sender.rolled, module, 0);
+                    overrides::setParam (sender.stored, module, spec.name, range.minimum);
+                    sender.refresh();
+                }
+            }
+
+            REQUIRE (chain.load (delta::toString (sender.seed, sender.rolled, sender.stored)));
+            REQUIRE (overrides::isLocked (chain.stored, module));
+            CHECK (soundOf (chain.effective, module) == before);
+        }
+
+        // A module taken out is not held: loading a seed is a new result, like a shuffle, so the removal
+        // goes with it (D-142).
+        for (int i = 0; i < numEffectModules; ++i)
+        {
+            const auto module = static_cast<ModuleId> (i);
+
+            if (! start.effective.isActive (module))
+                continue;
+
+            Chain chain = start;
+            overrides::remove (chain.stored, module);
+            chain.refresh();
+
+            REQUIRE (chain.load (other));
+            CHECK_FALSE (overrides::isLocked (chain.stored, module));
+
+            const auto entry = chain.stored.modules.find (info (module).id);
+            CHECK ((entry == chain.stored.modules.end() || ! entry->second.removed));
+            ++removed;
+            break;
+        }
+    }
+
+    CHECK (locked > 100);
+    CHECK (added > 100);
+    CHECK (removed > 30);
+}
+
+TEST_CASE ("Without a lock, loading a seed plays exactly that seed", "[locks][seed]")
+{
+    // The hold must not leak: no lock, no held module - the chain is what the pasted string says, also when
+    // an unlocked module had been edited before.
+    for (std::uint32_t value = 1; value < 200; value += 9)
+    {
+        Chain chain (value * 2654435761u + 77u);
+
+        for (int i = 0; i < numEffectModules; ++i)
+        {
+            const auto module = static_cast<ModuleId> (i);
+
+            if (chain.effective.isActive (module) && module != ModuleId::time)
+            {
+                overrides::toggleBypass (chain.stored, module);
+                chain.refresh();
+                break;
+            }
+        }
+
+        const Chain fresh (seed::nextForShuffle (value * 31u + 5u));
+        REQUIRE (chain.load (seed::toString (fresh.seed)));
+
+        INFO ("seed " << value);
+        CHECK (chain.stored == Overrides {});
+        CHECK (delta::toString (chain.seed, chain.rolled, chain.stored) == seed::toString (fresh.seed));
+
+        for (int i = 0; i < numModules; ++i)
+        {
+            const auto module = static_cast<ModuleId> (i);
+            CHECK (chain.effective.isActive (module) == fresh.effective.isActive (module));
+
+            if (fresh.effective.isActive (module))
+                CHECK (soundOf (chain.effective, module) == soundOf (fresh.effective, module));
+        }
+    }
+}
+
+TEST_CASE ("A favourite brings its locks back", "[locks][favorites]")
+{
+    // A favourite keeps the chain as it was saved, padlocks included (D-140): save with a lock, wander off
+    // to another seed with nothing locked, load the favourite - the module is locked again and plays what
+    // it played, and so does the rest of the chain.
+    const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                            .getChildFile ("ShuffleFX-test-favourite-locks");
+    folder.deleteRecursively();
+    persist::Favorites favorites (folder.getChildFile ("favorites.json"));
+
+    auto checked = 0;
+
+    for (std::uint32_t value = 1; value < 120; value += 11)
+    {
+        Chain saved (value * 2654435761u + 9u);
+        const auto module = static_cast<ModuleId> (saved.effective.order[0]);
+        REQUIRE (module != ModuleId::glue);
+
+        overrides::toggleLock (saved.stored, saved.effective, module);
+        saved.refresh();
+        saved.shuffle();
+        saved.shuffle();
+
+        const auto name = "fav " + juce::String (value);
+        REQUIRE (favorites.add (name, delta::toString (saved.seed, saved.rolled, saved.stored), 1, saved.chainJson()));
+
+        persist::Favorites::Entry entry;
+        for (const auto& e : favorites.all())
+            if (e.name == name)
+                entry = e;
+
+        REQUIRE (entry.chain.isNotEmpty());
+
+        Chain elsewhere (value * 977u + 1u);
+        REQUIRE (elsewhere.loadChain (entry.chain));
+
+        INFO ("seed " << value << ", module " << info (module).displayName);
+        CHECK (elsewhere.seed == saved.seed);
+        CHECK (overrides::isLocked (elsewhere.stored, module));
+        CHECK (! overrides::isImplicitLock (elsewhere.stored, module));
+
+        for (int i = 0; i < numModules; ++i)
+        {
+            const auto m = static_cast<ModuleId> (i);
+            CHECK (elsewhere.effective.isActive (m) == saved.effective.isActive (m));
+
+            // The chain is the project-state document, which rounds to six decimals (13) - the same as
+            // saving and reopening the project.
+            if (saved.effective.isActive (m))
+            {
+                const auto a = soundOf (elsewhere.effective, m), b = soundOf (saved.effective, m);
+                REQUIRE (a.size() == b.size());
+
+                for (size_t k = 0; k < a.size(); ++k)
+                    CHECK (std::abs (a[k] - b[k]) <= 1.0e-6 * juce::jmax (1.0, std::abs (b[k])));
+            }
+        }
+
+        // And the lock still holds through the next shuffle.
+        const auto held = soundOf (elsewhere.effective, module);
+        elsewhere.shuffle();
+        CHECK (soundOf (elsewhere.effective, module) == held);
+
+        ++checked;
+    }
+
+    folder.deleteRecursively();
+    CHECK (checked >= 10);
 }

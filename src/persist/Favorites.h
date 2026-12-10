@@ -25,6 +25,11 @@ public:
         juce::String seedString;    ///< plain or modified - whatever was on screen
         juce::int64 created = 0;    ///< milliseconds since the epoch, as DESIGN.md 13 asks
 
+        /** The whole chain as the project stores it (`StateChunk` JSON: seed, locks, edits, order), or empty.
+            A seed string carries no lock (D-117); this does, so a favourite comes back locked as it was
+            saved (D-140). Empty for a star on a history row and for favourites from before. */
+        juce::String chain;
+
         bool operator== (const Entry&) const = default;
     };
 
@@ -37,7 +42,8 @@ public:
 
     /** Adds one and returns whether it arrived. `created` is a parameter so that a test can pin it; the
         caller passes the clock. It is a date, not a source of randomness (CLAUDE.md, Determinismus). */
-    bool add (const juce::String& name, const juce::String& seedString, juce::int64 created);
+    bool add (const juce::String& name, const juce::String& seedString, juce::int64 created,
+              const juce::String& chain = {});
 
     /** Removes every entry with this name. Returns whether the file was rewritten. */
     bool remove (const juce::String& name);

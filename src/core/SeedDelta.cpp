@@ -303,6 +303,12 @@ juce::String encode (const Recipe& generated, const Overrides& stored, int asVer
         writer.write (static_cast<std::uint32_t> (juce::jmin (63, static_cast<int> (params.size()))),
                       paramCountBits);
 
+        // The range of a ranged value can depend on a choice of the same module - a reverb's decay on its
+        // type. The decoder only knows the choices that travel, in this order, so the range is read from the
+        // generated recipe with exactly those choices written in, on both sides. Reading it from the plain
+        // generated recipe clipped a decay whose type a re-roll had changed (found with D-142).
+        auto context = generated;
+
         for (size_t i = 0; i < params.size() && i < 63; ++i)
         {
             const auto& entry = params[i];
@@ -312,7 +318,11 @@ juce::String encode (const Recipe& generated, const Overrides& stored, int asVer
             // An older format is written only by the compatibility tests: over the shorter list it knew.
             const auto oldCount = optionsInVersion (spec, asVersion);
             const auto range = oldCount > 0 ? Range { 0.0, static_cast<double> (oldCount - 1) }
-                                            : editRange (generated, module, entry.param);
+                                            : editRange (context, module, entry.param);
+
+            if (spec.kind == ParamKind::choice)
+                context.modules[entry.module].params[entry.param] =
+                    static_cast<std::uint16_t> (juce::jlimit (0, spec.steps - 1, juce::roundToInt (entry.value)));
             const auto logarithmic = spec.kind == ParamKind::ranged
                                   && spec.mapping == Mapping::logarithmic;
 
@@ -422,6 +432,8 @@ ParseResult decode (const juce::String& body, const Recipe& generated, Overrides
         if (! reader.read (paramCountBits, count))
             return ParseResult::badLength;
 
+        auto context = generated;     // the same context the encoder used, see there
+
         for (std::uint32_t i = 0; i < count; ++i)
         {
             std::uint32_t moduleIndex = 0, paramIndex = 0, quantised = 0;
@@ -443,7 +455,7 @@ ParseResult decode (const juce::String& body, const Recipe& generated, Overrides
             // An older delta knew fewer options, and its positions span that shorter list.
             const auto oldCount = optionsInVersion (spec, static_cast<int> (version));
             const auto range = oldCount > 0 ? Range { 0.0, static_cast<double> (oldCount - 1) }
-                                            : editRange (generated, module, static_cast<int> (paramIndex));
+                                            : editRange (context, module, static_cast<int> (paramIndex));
             const auto logarithmic = spec.kind == ParamKind::ranged
                                   && spec.mapping == Mapping::logarithmic;
 
@@ -452,7 +464,10 @@ ParseResult decode (const juce::String& body, const Recipe& generated, Overrides
 
             // A choice is an option index, and it is rounded rather than interpolated.
             if (spec.kind == ParamKind::choice)
+            {
                 value = juce::jlimit (0.0, static_cast<double> (spec.steps - 1), std::round (value));
+                context.modules[moduleIndex].params[paramIndex] = static_cast<std::uint16_t> (value);
+            }
 
             out.modules[info (module).id].params[spec.name] = value;
         }
@@ -515,7 +530,8 @@ juce::String toString (std::uint32_t seedValue, const Recipe& generated, const O
                      int asVersion)
 {
     const auto body = encode (generated, stored, asVersion);
-    const auto text = seed::toString (seedValue);
+    // The seed keeps the generator version it was drawn with (D-141): a "V5-" seed with edits stays "V5-".
+    const auto text = seed::toString (seedValue, generated.generatorVersion);
 
     return body.isEmpty() ? text : text + "*" + body;
 }

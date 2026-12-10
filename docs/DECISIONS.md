@@ -5453,3 +5453,204 @@ Die früheren Einträge in dieser Datei nennen deshalb schon den neuen Namen.
 **Test:** `The setting is the one all Faderhaus plugins share` verlangt den Faderhaus-Ordner, außer es liegt nur
 die alte Datei vor. **Probe:** nicht ausgeführt. Auf dem Bau-Rechner gibt es nur die alte Datei; dann liefern
 alter und neuer Baustein denselben Pfad, die Probe wäre grün. Der Fall „neue Datei vorhanden“ ist dort nicht prüfbar.
+
+### D-140 · Seeds und Favoriten tragen das Schloss · ENTSCHIEDEN 2026-12-06
+**Betrifft:** DESIGN.md 10.2, 12.5, 13; `core/OverrideRules` (`forSeedLoad`), `persist/Favorites` (`chain`),
+Prozessor (`setSeedText`, `saveFavorite`, `loadFavorite`), `gui/SeedMenu`, Editor. Schließt den in D-135 offen
+benannten Punkt.
+
+**Auftrag des Nutzers:** Wer Teile sperrt und dann einen Seed oder Favoriten lädt bzw. speichert, verlor die
+Sperre, oder sie wurde nicht mitgespeichert. D-135 hatte das benannt: „Ein Seed-String trägt kein Schloss
+(das Delta hat kein Feld dafür). Ein geladener Favorit kommt mit seinen Werten, aber ungesperrt."
+
+**Ursache.** `setSeedText` ersetzte alle Overrides durch die des eingefügten Strings. Ein Seed-String trägt nach
+D-117 kein Schloss, also war jedes Schloss danach weg, und das gesperrte Modul spielte, was der neue Seed
+würfelt. Ein Favorit war nur ein Seed-String und lief denselben Weg.
+
+**Entscheidung, zwei Regeln:**
+
+1. **Ein Seed lässt gesperrte Teile in Ruhe**, genau wie ein Shuffle (10.2). Beim Laden eines Seed-Strings,
+   ob eingetippt, eingefügt oder aus dem Verlauf, behält jedes gesperrte, hinzugefügte oder entfernte Modul
+   seinen Override samt Werten und Platz (`overrides::forSeedLoad`, das `forShuffle` benutzt); eine gezogene
+   Reihenfolge bleibt, wenn der String keine eigene mitbringt. Alles andere kommt aus dem String, auch wenn er
+   für ein gesperrtes Modul eigene Werte nennt: das Schloss gewinnt. Ohne Schloss lädt der String wie bisher.
+   **D-117 bleibt:** das Delta-Format ändert sich nicht, ein Seed-String trägt weiterhin kein Schloss.
+2. **Ein Favorit speichert die Kette mit ihren Sperren und stellt sie beim Laden wieder her.** Neben dem
+   Seed-String steht in `favorites.json` das Feld `chain`: dasselbe Dokument wie der Projekt-State (Seed, Locks,
+   Änderungen, Reihenfolge, 13). Ein solcher Favorit lädt genau den gespeicherten Stand, mit seinen Schlössern
+   und ohne die des Moments davor — ein Favorit ist ein gespeicherter Arbeitsstand, kein Seed. Favoriten ohne
+   `chain` (ältere Einträge, der Stern an einer Verlaufszeile) laden ihren Seed-String und folgen Regel 1.
+   Nebenbei hält der Favorit damit Werte, die das Delta ab 64 Einträgen verlieren konnte (D-135).
+
+**Kompatibel:** ältere `favorites.json` lesen sich unverändert; ältere Plugin-Versionen ignorieren das
+unbekannte Feld `chain` und laden den Seed-String. Golden-Dateien, Seed- und Delta-Format unverändert.
+
+**Tests:** `Loading a seed leaves what is locked alone` (gesperrte, hinzugefügte und entfernte Module vieler
+Seeds, ein glatter Seed und ein Seed mit eigener Änderung am gesperrten Modul), `Without a lock, loading a seed
+plays exactly that seed`, `A favourite brings its locks back` (über die Datei, in einer anderen Kette geladen,
+danach ein Shuffle), `A favourite keeps the chain with its locks, and older rows still read`.
+**Probe:** mit `forSeedLoad`, das nur den geladenen String zurückgibt (das alte Verhalten), wird `Loading a seed
+leaves what is locked alone` rot (bricht am ersten `REQUIRE` ab: Schloss weg), sonst kein Test. Mit einer
+Favoriten-Datei ohne `chain` werden die beiden Favoriten-Tests rot. Die Kette des Favoriten ist das Projekt-
+Dokument und rundet wie dieses auf sechs Nachkommastellen; der Vergleich prüft deshalb auf 1e-6 relativ.
+Ganze Suite grün (`ctest`, 334 Tests).
+
+### D-141 · Farb-Ebene: 24 färbende Effekte, Colour pro Modus, Generator-Version 6 · ENTSCHIEDEN 2026-12-09
+**Betrifft:** DESIGN.md 4.1, 5.3 (neu), 12.4a (neu); `core/Colour`, `core/Variety`, `dsp/colour/ColourStage`,
+`ModuleChain` (Aufruf vor Glue), `ShuffleEngine`, Prozessor (Version, Colour-Parameter, Shuffle), `StateChunk`
+(`colourLock`), `gui/ColourBar`, Layout (Fenster 718 hoch), `Strings.cpp`.
+
+**Auftrag des Nutzers:** Mehr Farbe und Abwechslung: Effekte, die den Klang grundsätzlich ändern (Spektral-
+Freeze, Granular, Formant, Resonator in der Tonart, Ring/Shift, Crush mit Aliasing, Folder, Bandleiern,
+Radio/Telefon, Chop, Oktaver, Exciter, Sub, Multiband, Ensemble, Shimmer, Gated Reverb, Vocoder, Pumpen,
+Jet). Wie stark und wie bunt, soll der Modus bestimmen, ausdrücklich und von Hand übersteuerbar. Jeder Shuffle
+soll anders klingen, Beinahe-Dubletten der letzten Ergebnisse verworfen, pegelsicher. Seeds, Locks, Favoriten,
+Presets und Parameter-IDs bleiben; **alte Projekte klingen gleich**.
+
+**Optionen:**
+1. *Zwölf neue Module im `ModuleId`-Enum.* Volle Bürger (Panel, Lock pro Modul, Hinzufügen). Aber: das Delta hat
+   4 Bit Modul-ID (Platz für vier weitere), Glue steht auf Index 11 in Rezepten, Golden-Dateien und Presets, der
+   Generator müsste versioniert neu gebaut und im Python-Spiegel nachgezogen werden, und jede Ordnungs-,
+   Klassen- und Kontrastregel bekäme neue Fälle. Wochen, und jedes released Rezept wäre in Gefahr.
+2. *Neue Varianten in den bestehenden Modulen.* Gewichte wären versionsabhängig, Parametertabellen auch —
+   derselbe Eingriff in den freigegebenen Vertrag, nur verteilt.
+3. *Eine eigene Farb-Ebene neben dem Modul-Rezept* (gewählt). Eigener Generator mit eigenen Sub-Seeds (`"colour"`),
+   eigene Stufe direkt vor Glue, nur ab Generator-Version 6. Das Modul-Rezept jedes Seeds bleibt bytegleich.
+
+**Entscheidung: Option 3.**
+- **Version 6.** `currentGeneratorVersion` 5 → 6. Der Seed behält seine Version durch Änderungen, Modus-Wechsel,
+  Undo und das Laden; nur SHUFFLE springt auf die aktuelle. Ein „V5-"-Seed, ein Projekt aus 0.3.0, jeder ältere
+  Favorit und jeder Verlaufseintrag hat **keine** Farb-Ebene. Vorher schrieb der Prozessor jeden geladenen Seed
+  mit der aktuellen Version zurück; das hätte ein 0.3.0-Projekt beim Laden still auf V6 gehoben, und ist
+  behoben (`seedVersion`). Das Delta schreibt die Version des Rezepts statt der aktuellen.
+- **Modus → Farbe** (DESIGN 5.3): Subtle 0.30 / 2 Effekte / schmale Intensität / wenig Modulation; Rhythmic 0.55
+  / 3 / Raster-Effekte, schnelle Raten; Dirty 0.75 / 3 / Verzerrung und Lo-Fi; Chaos 1.00 / 4 / alles, auch die
+  Reihenfolge gewürfelt. Ein Effekt pro Familie (zwölf Familien, wie die Klassen in 7.3).
+- **Colour** ist ein Host-Parameter (`colour`, neu) mit `colourAuto` (neu, Default an: folgt dem Modus) und
+  `colourKey` (neu: Seed oder C..B). Wie Amount gehört Colour nicht in den Seed: es ist ein Performance-Regler
+  (4.5), und der Seed legt fest, was bei jedem Colour-Wert spielt. Bestehende Parameter-IDs und -Reihenfolge
+  unverändert; die drei neuen sind angehängt.
+- **Lock der Ebene** in `ChainState::colourLock` (Seed-String der gehaltenen Ebene). Hält über Shuffle, Modus und
+  geladene Seeds; Favoriten mit `chain` tragen es mit (D-140). Im Chunk nur geschrieben, wenn gesetzt — ein
+  Chunk ohne Lock ist bytegleich zu 0.3.0. Der Seed-String trägt es nicht (D-117 bleibt).
+- **Beinahe-Dubletten** (`core/Variety`): ein Fingerabdruck aus aktiven Modulen mit Typ und den Farb-Effekten mit
+  Familie; Jaccard-Abstand. SHUFFLE geht den deterministischen Weg von `nextForShuffle` weiter, bis ein Kandidat
+  ≥ 0.5 von jedem der letzten 8 Ergebnisse entfernt ist (höchstens 16 Kandidaten, sonst der entfernteste). Was
+  ein Seed bedeutet, ändert sich dadurch nicht, nur welcher als nächster kommt.
+- **Pegelsicher**: Abgleich pro Slot (−12/+6 dB, 1.5 s), weiche Decke ≤ 1.0 auf dem nassen Signal, danach
+  Glue-Autogain und Limiter wie immer.
+
+**Golden-Dateien**: `recipes_v1.json` und `hashes_v1.json` ändern **nur** das Versionsfeld bzw. die Präfixe der
+Seed-Strings — der Modul-Generator ist unberührt (GOLDEN_REGEN 4, Prüfung dort). Der Python-Spiegel kennt die
+Version; die Farb-Ebene hat **noch keinen** Python-Spiegel. Das ist offen und benannt: ihre Absicherung sind
+derzeit die C++-Tests (Determinismus, Blockgrößen-Unabhängigkeit, Familienregel).
+
+**Offen (Hörtest):** die Modus-Profile und die Gewichte der 24 Effekte sind nach Gefühl gesetzt und stehen zum
+Gegenhören an, wie D-05 für die Module. Der Kandidat aus D-127 (Shaper-Rate auf Drive) gilt sinngemäß für Pump.
+
+**Nachtrag 2026-12-09 (Klarstellung des Nutzers):** Es gibt keine Projekte mit FH ShuffleFX, Rückwärts-
+kompatibilität ist nicht nötig. Folge: die Farb-Ebene gilt für **jeden** Seed (`firstColourGeneratorVersion`
+= 1, die Konstante bleibt als einzige Stelle für eine spätere Grenze); der Test „alter State lädt identisch"
+entfällt und wird durch einen Rundlauf-Test des Chunks ersetzt. Die Versionsführung des Seeds (`seedVersion`)
+bleibt, weil sie richtig ist und nichts kostet. Plugin-Code `Shfx` bleibt, damit FL dasselbe Plugin erkennt.
+Ein tieferer Umbau (Modul-Pool und Modi direkt neu fassen, etwa D-126 umsetzen) ist damit erlaubt, aber nicht
+Teil dieses Schritts.
+
+### D-142 · Farb-Effekte als normale Module; Entfernen nur für dieses Ergebnis; Lock ohne Neuwürfeln · ENTSCHIEDEN 2026-12-09
+**Betrifft:** DESIGN.md 4.1, 5.3, 7.2, 8, 10.2, 12.4a (entfällt); `Recipe.h` (vier Module, Klasse Farbe),
+`RecipeGenerator` (Gewichte, Farb-Profil, Ordnung), `OverrideRules` (`afterShuffle`, `forSeedLoad`, `remove`),
+`core/Colour` (nur noch Effekt-Tabelle und Profile), `dsp/colour/ColourModule` (neu), `ColourStage` (nur noch der
+Effekt-Prozessor), `ShuffleEngine`, Prozessor (Colour-Parameter und Farb-Lock entfernt), GUI (ColourBar entfernt,
+Fenster wieder 626 hoch), Variety, Tests.
+
+**Rückmeldung des Nutzers (wörtlich):** „bei shuffle fx sollte am besten wenn man ein modul entfernt das nur für
+diesen seed kurz entfernt sein und nicht für den nächsten wenn man wieder shufflet. wenn man ein feature locked
+kann man immer noch selber die position davon verschieben und auch noch selber bearbeiten aber es wird nicht neu
+geshufflet beim nächsten shuffle. und die color sachen müssen auch mit in die normale chain und auch bearbeitbar
+werden wie der rest auch schon."
+
+**Entscheidung:**
+1. **Entfernen gilt nur für das aktuelle Ergebnis.** `afterShuffle` (und damit `forShuffle`, `forSeedLoad`)
+   lässt `removed` fallen; innerhalb desselben Seeds hält es weiter (Re-Roll, Sperren, Bearbeiten anderer Module).
+   `remove` nimmt ein Schloss auf dem Modul mit. Hebt die Zeile „bleibt draußen, implizit gelockt" aus 10.2 auf.
+2. **Lock = nicht neu würfeln, Platz und Werte vom Nutzer.** War schon fast so (D-135, D-137): `pinLocks` setzt
+   gesperrte Module nach allen Regeln auf ihren Platz, Ziehen schreibt den Platz, Bearbeiten den Wert. Neu:
+   die **gezogene Reihenfolge verfällt beim Shuffle** (hebt D-116 auf) — Shuffle ordnet die ungesperrten Module
+   neu, gesperrte bleiben, wo der Nutzer sie hingezogen hat.
+3. **Farb-Effekte sind Module.** Vier statt zwölf oder 24: das Delta hat 4 Bit Modul-ID (16 Werte), 11 + 4 + Glue
+   = 16 passt genau, und ein Type-Wähler pro Gruppe ist dasselbe Muster wie Distortion. Gruppen nach Klangrolle
+   (Grain, Tone, Lo-Fi, Motion, DESIGN 5.3); höchstens ein Effekt pro Gruppe gleichzeitig. Die Modus-Logik bleibt
+   als Gewichtung: Modul-Gewichte, Typ-Gewichte aus `colourFxInfo`, Stärke-/Mix-/Kurven-Profil. Die Profil-Bereiche
+   sind die der Ebene beim Colour-Default des Modus (0.35 + 0.65 · Colour), damit ein Modus ungefähr so stark färbt
+   wie vorher.
+4. **Entfallen:** Farb-Ebene, Host-Parameter `colour`, `colourAuto`, `colourKey`, Farb-Lock im Chunk, Preset-Felder,
+   die COLOUR-Einheit. Die Tonart ist jetzt der Parameter Key/Scale jedes Farb-Moduls (ein Wurf pro Seed).
+   Alte Projekte müssen nicht laden (Nutzer, D-141 Nachtrag); Plugin-Code `Shfx` bleibt.
+5. **Version 7.** Jedes Rezept ändert sich (vier Module mehr im Pool, Glue auf Index 15); Golden-Dateien neu.
+   Der Python-Spiegel kennt die Farb-Module **nicht** — offen, wie schon die Ebene.
+
+**Undo/Redo und Projekt:** nichts Neues nötig — ein Undo-Schritt ist der ganze `ChainState` (Seed + Overrides),
+und die Overrides der Farb-Module sind gewöhnliche Modul-Overrides (Schlüssel `grain`, `tone`, `lofi`, `motion`).
+
+**Offen (Hörtest):** Gewichte der Farb-Module pro Modus und die Profile.
+
+
+### D-143 · Jeder Shuffle eine gute, farbige Kette: Archetypen, Sweet Spots, Klangprüfung · ENTSCHIEDEN 2026-12-10
+
+**Anlass (Nutzer):** "shuffle fx brauch jeweils mehr colorful chains momentan wenn man was shufflet ist die
+warscheinlichkeit sehr hoch das es nicht gut klingt aber es soll immer ein schönes colorful randomized ergebnis
+geben mit guten effekten und einer schönen effekt chain"
+
+**Messung vorher** (Version 7, 1000 Shuffles je Modus über die Probe unten, ohne Neuwürfeln): Subtle 67.6 %,
+Rhythmic 53.5 %, Dirty 58.8 % bestanden (Chaos nicht zu Ende gemessen). Häufigste Gründe: Pegel bleibt mehr als
+3 dB unter dem Eingang (Gate- und Farb-Stapel, die das Autogain mit +6 dB nicht zurückholen darf, D-18), Tiefpass
+nimmt die Höhen, Nachklang, der nicht abklingt.
+
+**Entscheidung:**
+1. **Ketten-Archetypen** statt freier Auswahl (DESIGN 7.2): sechs Ketten-Ideen je Modus, Plätze in musikalischer
+   Reihenfolge, Modus-Gewichte wählen pro Platz. Jede Idee hat Farbe und endet in Raum/Zeit; höchstens ein
+   harter Verzerrer pro Idee, höchstens zwei Farb-Module pro Kette (gesperrte/hinzugefügte zählen nicht).
+   Chaos hat meist vier statt fünf Plätze.
+2. **Reihenfolge nach Stufen** (DESIGN 8): Gate/Time/Grain/Pitch, dann Dreck, dann Filter/Tone/Noise, dann
+   Bewegung, Delay/Reverb zuletzt; der Shuffle mischt nur innerhalb einer Stufe. Chaos darf ein Nachbarpaar
+   tauschen, nie den Raum am Ende. Die Vorrangregeln aus 8 gelten danach wie bisher; gesperrte Module behalten
+   ihren Platz.
+3. **Sweet Spots** (`applySweetSpots`): Gate-Tiefe, -Mix und -Duty, Tiefpass-Untergrenze, Hochpass-Obergrenze,
+   Resonanz, Reverb-Decay, Delay-Feedback je Modus enger; Grain-Mix ×0.65, Motion Gated/Pump-Mix ×0.75, in Chaos
+   jeder Modul-Mix ×0.8; nach einem Gate kein Gated/Pump (außer Chaos); Farb-Profile von Rhythmic, Dirty und
+   Chaos etwas zurückgenommen. Die Bereiche selbst bleiben: von Hand ist jeder Wert erreichbar.
+4. **Klangprüfung nach jedem SHUFFLE** (`dsp/QualityCheck`): jeder neue Kandidat wird offline über eine interne
+   Probe gerendert (2 Takte Drums + Akkorde bei 120 BPM, dann 1.5 s Stille, 22.05 kHz) und gegen die trockene
+   Probe gemessen. Durchgefallen ist: nicht endlich; Clipping; Pegel (K-gewichtet wie das Autogain, nach dem
+   Einschwingen) mehr als ±3 dB vom Eingang; zweiter Takt > 6 dB lauter als der erste (Rückkopplung); Nachklang
+   nach 1 s über −15 dB oder über −32 dB und dabei kaum abklingend (< 6 dB von 0.25 s bis 1 s, Dauerton);
+   Bass-Anteil > 12 dB weniger; Höhen-Anteil > 15 dB weniger; 2–6 kHz-Anteil > 9 dB mehr (Härte); Bass > 9 dB mehr.
+   Fällt ein Kandidat durch, kommt der nächste auf demselben deterministischen Weg; bis zu 12 Renders, je 4
+   parallel; danach gewinnt der beste. Gesperrte Module sind in jedem Kandidaten unverändert drin.
+5. **Pegel:** Das Autogain (Glue) bleibt wie in D-18 (+6/−9 dB); die Prüfung sorgt dafür, dass gewählte Ketten
+   innerhalb dessen liegen, was es angleichen darf. Lauter kann damit nicht "besser" wirken.
+6. **Version 8**, Golden-Dateien neu. Der Python-Spiegel kennt Archetypen, Sweet Spots und Farb-Module nicht.
+
+   Findet sich unter den neuen Kandidaten keiner, der besteht, werden auch die ähnlicheren angehört (die
+   entferntesten zuerst): eine gute, etwas ähnliche Kette schlägt eine neue, die nicht klingt.
+   Jede Prüfung baut eine **frische Engine**: mit `prepare` auf der alten überlebte Zustand, dieselbe Kette maß
+   einmal 0.0 und beim nächsten Mal 0.1 dB über der Schwelle (Test "same report for the same recipe").
+
+**Messung nachher** (Version 8, 1000 Shuffles je Modus, `ShuffleFX_tests "[.quality-stats]"`):
+
+| Modus | ohne Neuwürfeln | nach der Prüfung |
+|---|---|---|
+| Subtle | 96.0 % | 100 % |
+| Rhythmic | 82.6 % | 100 % |
+| Dirty | 90.6 % | 100 % |
+| Chaos | 78.6 % | 100 % |
+
+Chaos bleibt knapp unter 80 %: die übrigen Fehlschläge sind 4–5 dB zu leise nach dem Autogain (D-18 lässt
++6 dB) und Grain-Scatter, das nach dem Ende weiter Körner aus dem Puffer spielt (Nachklang ohne Abklingen).
+Hörbeispiele: `[.examples]` mit `SHUFFLEFX_EXAMPLES_DIR` (10 je Modus + trockene Probe, 22.05 kHz).
+
+**Kosten:** ein Render 120–160 ms (Release, ein Kern); ein Shuffle wartet typischerweise einen Stapel von vier
+parallelen Renders.
+
+**Offen:** Hörtest der Archetypen und Sweet Spots; der Python-Spiegel (seit D-142); Zustand, der in der
+Engine ein `prepare` überlebt (nur gefunden, nicht gesucht).

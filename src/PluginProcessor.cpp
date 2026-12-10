@@ -98,7 +98,7 @@ ShuffleFXProcessor::ShuffleFXProcessor()
     parameters.width     = addFloat (*this, "width",   "Width",     { 0.0f, 200.0f, 0.1f }, 100.0f, "%");
 
     seedValue = initialSeedValue;
-    chainState.seed = seed::toString (seedValue);
+    chainState.seed = seed::toString (seedValue, seedVersion);
     refreshRecipe();
 
     undoHistory.reset (chainState);
@@ -133,8 +133,26 @@ void ShuffleFXProcessor::releaseResources()
 bool ShuffleFXProcessor::saveFavorite (const juce::String& name)
 {
     // The modified seed, not the plain one: what is worth keeping is the chain as it stands, and a
-    // favourite that dropped the edits would be a different chain under the same name.
-    return favorites.add (name.trim(), getModifiedSeedText(), juce::Time::currentTimeMillis());
+    // favourite that dropped the edits would be a different chain under the same name. The seed string
+    // carries no lock (D-117), so the whole chain goes along with it and brings the locks back (D-140).
+    return favorites.add (name.trim(), getModifiedSeedText(), juce::Time::currentTimeMillis(),
+                          persist::toJson (chainState));
+}
+
+bool ShuffleFXProcessor::loadFavorite (const persist::Favorites::Entry& entry)
+{
+    // A favourite saved with its chain comes back as it was saved, locks included (D-140). One without -
+    // a star on a history row, or one from before - is a seed string like any other.
+    ChainState state;
+    seed::Parsed parsed;
+
+    if (entry.chain.isEmpty() || persist::fromJson (entry.chain, state) != persist::ParseResult::ok
+        || seed::parse (state.seed, parsed) != seed::ParseResult::ok)
+        return setSeedText (entry.seedString);
+
+    applyState (state);
+    recordUndoStep();
+    return true;
 }
 
 juce::String ShuffleFXProcessor::getModifiedSeedText() const
@@ -156,8 +174,12 @@ bool ShuffleFXProcessor::setSeedText (const juce::String& text)
         return false;
 
     seedValue = parsed.seedValue;
-    chainState.seed = seed::toString (seedValue);
-    chainState.overrides = parsed.overrides;
+    seedVersion = parsed.generatorVersion;
+    chainState.seed = seed::toString (seedValue, seedVersion);
+
+    // What the user locked stays locked and keeps its values, as through a shuffle; the seed string itself
+    // carries no lock (D-117, D-140).
+    chainState.overrides = overrides::forSeedLoad (chainState.overrides, effective, parsed.overrides);
 
     refreshRecipe();
     recordUndoStep();
@@ -169,12 +191,27 @@ void ShuffleFXProcessor::shuffle()
     // No entropy source is permitted anywhere (CLAUDE.md, Determinismus), so the next seed is derived from
     // the current one. The walk is unpredictable to the ear and reproducible on paper (D-76). The mode stays
     // what the user chose: a shuffle draws within it and never changes it (D-134).
-    seedValue = seed::nextForShuffle (seedValue);
-    chainState.seed = seed::toString (seedValue);
+    // A shuffle always lands on the current generator version.
+    seedVersion = currentGeneratorVersion;
 
+    // Near-duplicate rejection (D-141): walk on along the same deterministic path until the result is far
+    // enough from the last few, or take the most distant of the candidates tried. The colour modules are
+    // part of the module recipe since D-142, so the fingerprint sees them like everything else.
+    //
+    // And every new candidate is rendered over a short probe and listened to (D-143): a chain that clips,
+    // rings on, runs away or loses its bass or highs is skipped for the next one along the same walk. The
+    // locked modules are in every candidate as they are, so the check only ever rolls the rest again.
+    //
     // What the user asked to keep, keeps - values included, also for modules added by hand; edits on
     // unlocked modules lapse; bypass is cleared (D-29.4, D-134).
-    chainState.overrides = overrides::forShuffle (chainState.overrides, effective);
+    const auto kept = overrides::forShuffle (chainState.overrides, effective);
+
+    if (qualityChecker == nullptr)
+        qualityChecker = std::make_unique<quality::Pool>();
+
+    seedValue = quality::pickShuffle (seedValue, varietyHistory, kept, recipe, *qualityChecker);
+    chainState.seed = seed::toString (seedValue, seedVersion);
+    chainState.overrides = kept;
 
     refreshRecipe();
     recordUndoStep();
@@ -213,7 +250,11 @@ void ShuffleFXProcessor::applyState (const ChainState& state)
     chainState = state;
 
     seed::Parsed parsed;
-    seedValue = seed::parse (chainState.seed, parsed) == seed::ParseResult::ok ? parsed.value : seedValue;
+    if (seed::parse (chainState.seed, parsed) == seed::ParseResult::ok)
+    {
+        seedValue = parsed.value;
+        seedVersion = parsed.generatorVersion;
+    }
 
     refreshRecipe();
 }
@@ -226,7 +267,7 @@ void ShuffleFXProcessor::setMode (Mode mode)
         return;
 
     seedValue = next;
-    chainState.seed = seed::toString (seedValue);
+    chainState.seed = seed::toString (seedValue, seedVersion);
 
     refreshRecipe();
     recordUndoStep();
@@ -314,6 +355,8 @@ void ShuffleFXProcessor::refreshRecipe()
 
     recipe = RecipeGenerator::generate (seedValue, locks);
 
+    recipe.generatorVersion = seedVersion;
+
     // A hand-dragged order goes on after the generator's own rules, and beats them (DESIGN.md 8, D-113).
     overrides::applyOrder (recipe, chainState.overrides);
 
@@ -382,9 +425,19 @@ void ShuffleFXProcessor::setStateInformation (const void* data, int sizeInBytes)
     // rather than to silence.
     seed::Parsed parsed;
 
-    seedValue = seed::parse (chainState.seed, parsed) == seed::ParseResult::ok ? parsed.value
-                                                                              : initialSeedValue;
-    chainState.seed = seed::toString (seedValue);
+    if (seed::parse (chainState.seed, parsed) == seed::ParseResult::ok)
+    {
+        seedValue = parsed.value;
+        seedVersion = parsed.generatorVersion;
+    }
+    else
+    {
+        seedValue = initialSeedValue;
+        seedVersion = currentGeneratorVersion;
+    }
+
+    chainState.seed = seed::toString (seedValue, seedVersion);
+    varietyHistory.clear();
     refreshRecipe();
 
     // A restored project is a fresh start: the host has its own undo and a stack carried over from the

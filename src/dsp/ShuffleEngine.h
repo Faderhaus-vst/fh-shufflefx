@@ -9,6 +9,7 @@
 #include "dsp/TailManager.h"
 #include "dsp/Shapes.h"
 #include "dsp/character/CharacterModule.h"
+#include "dsp/colour/ColourModule.h"
 #include "dsp/delay/DelayModule.h"
 #include "dsp/distortion/DistortionModule.h"
 #include "dsp/filter/FilterModule.h"
@@ -211,6 +212,10 @@ private:
         NoiseModule noise;
         DelayModule delay;
         ReverbModule reverb;
+        ColourModule grain { ModuleId::grain };
+        ColourModule tone { ModuleId::tone };
+        ColourModule lofi { ModuleId::lofi };
+        ColourModule motion { ModuleId::motion };
         GlueModule glue;
         ModuleChain chain;
 

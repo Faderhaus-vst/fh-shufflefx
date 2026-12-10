@@ -21,7 +21,7 @@ public:
         bool locked[numModules] = {};    ///< keeps settings and chain position
         bool removed[numModules] = {};   ///< kept out, implicitly locked
         bool added[numModules] = {};     ///< kept in, implicitly locked
-        int position[numModules] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
+        int position[numModules] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
 
         bool any() const noexcept;
     };

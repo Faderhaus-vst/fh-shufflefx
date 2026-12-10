@@ -74,16 +74,20 @@ Overrides afterShuffle (const Overrides& stored)
 {
     Overrides result;
 
-    // The hand-dragged order stays: "I want it there" is at least as deliberate as a lock's "leave it"
-    // (D-116). It names modules, so whatever the new seed draws gets it and the rest falls away.
-    result.order = stored.order;
+    // The hand-dragged order goes (D-142, reversing D-116): a shuffle orders the unlocked modules anew.
+    // What the user wants to keep where it is, they lock - and a lock carries its own place, which a drag
+    // writes (D-137), so a locked module stays exactly where it was dragged to.
 
     for (const auto& [id, entry] : stored.modules)
     {
         ModuleOverride kept;
         kept.locked = entry.locked;
         kept.added = entry.added;
-        kept.removed = entry.removed;
+
+        // **Removing holds for this result only** (D-142). The next shuffle may draw the module again; a
+        // removal is "not here, not now", not a ban. Within the same seed it still holds - re-rolling,
+        // locking or editing another module does not bring it back.
+        kept.removed = false;
 
         // Bypass is project state, not an override, and the shuffle clears it (DESIGN.md 10.2, D-29.4).
         kept.bypassed = false;
@@ -133,6 +137,25 @@ Overrides forShuffle (const Overrides& stored, const Recipe& effective)
     return afterShuffle (held);
 }
 
+Overrides forSeedLoad (const Overrides& stored, const Recipe& effective, const Overrides& loaded)
+{
+    // The same hold a shuffle gives: locks keep their values (an added module's are written first),
+    // unlocked edits and bypass go. A seed string carries no locks (D-117), so a lock is only kept by not
+    // letting the pasted string overwrite it.
+    const auto held = forShuffle (stored, effective);
+
+    auto result = loaded;
+
+    if (result.order.empty())
+        result.order = held.order;
+
+    for (const auto& [id, entry] : held.modules)
+        if (entry.locked || entry.added)
+            result.modules[id] = entry;
+
+    return result;
+}
+
 bool lockWasHonoured (const Overrides& stored, const Recipe& previous, const Recipe& result,
                       ModuleId module)
 {
@@ -156,6 +179,7 @@ void remove (Overrides& stored, ModuleId module)
 
     entry.removed = true;
     entry.added = false;
+    entry.locked = false;   // a removed module holds nothing; the removal itself ends with the next shuffle
     entry.place = -1;
 
     // The values go with it. They described a module that is no longer in the chain, and keeping them
