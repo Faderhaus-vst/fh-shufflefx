@@ -2,6 +2,8 @@
 
 Rolls a colourful, good-sounding effect chain from a seed: chain recipes per style, a listening check on every shuffle, colour modules (grain, tone, lo-fi, motion) next to time, gate, filter, drive, delay and reverb - all editable.
 
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/Z6C22C3YPM)
+
 ![FH ShuffleFX](docs/screenshot.png)
 
 Part of [Faderhaus](https://github.com/Faderhaus-vst), the free open-source plugin suite for Windows. The easiest way to install it is the Faderhaus app.
