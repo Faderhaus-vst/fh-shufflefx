@@ -22,7 +22,11 @@ juce::String toString (Mode mode);
 /** The generator version this build produces. Versions that were ever released must stay renderable
     (DESIGN.md 4.1). Version 1 was never released, so it is retired rather than preserved: a "V1-" string
     still parses, but it renders with the current rules (D-74). */
-inline constexpr int currentGeneratorVersion = 8;
+inline constexpr int currentGeneratorVersion = 10;
+
+/** The seed a fresh instance starts on. Fixed, because there is no permitted source of entropy and no reason to
+    want one: the same empty project gives the same first sound (D-76). It draws five reels (D-145). */
+inline constexpr std::uint32_t initialSeedValue = 0x0BA88DC0u;
 
 namespace seed
 {

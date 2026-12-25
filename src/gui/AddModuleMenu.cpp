@@ -1,25 +1,26 @@
 #include "gui/AddModuleMenu.h"
-#include "i18n/PbI18n.h"
 
 #include "gui/Paint.h"
+#include "i18n/PbI18n.h"
 
 namespace shufflefx::gui
 {
 
 namespace col = theme::colour;
+namespace size = theme::size;
 
 namespace
 {
 
-constexpr int padding = 14;
-constexpr int itemHeight = 42;
-constexpr int itemGap = 6;
+constexpr int columns = 5;
+constexpr float cardGap = 8.0f, cardHeight = 138.0f;
+constexpr float symbolSize = 74.0f;
 
 } // namespace
 
-AddModuleMenu::AddModuleMenu()
+AddModuleMenu::AddModuleMenu (MachineArt& pictures) : art (pictures)
 {
-    setInterceptsMouseClicks (true, false);
+    setSize (size::windowWidth, size::windowHeight);
 }
 
 void AddModuleMenu::setUnits (const std::vector<model::Unit>& newUnits)
@@ -28,134 +29,102 @@ void AddModuleMenu::setUnits (const std::vector<model::Unit>& newUnits)
     repaint();
 }
 
-juce::Rectangle<int> AddModuleMenu::panelBounds() const noexcept
-{
-    const auto rows = (numEffectModules + 1) / 2;
-    const auto height = padding + 26 + 12 + rows * itemHeight + (rows - 1) * itemGap + 12 + 1 + 10 + 10 + padding;
-    return { 390, 96, width, height };
-}
+juce::Rectangle<float> AddModuleMenu::panelBounds() const noexcept { return { 34.0f, 130.0f, 1236.0f, 522.0f }; }
 
-juce::Rectangle<int> AddModuleMenu::closeBounds() const noexcept
+juce::Rectangle<float> AddModuleMenu::closeBounds() const noexcept
 {
     const auto p = panelBounds();
-    return { p.getRight() - padding - 26, p.getY() + padding, 26, 26 };
+    return { p.getRight() - 26.0f - 112.0f, p.getY() + 21.0f, 112.0f, 30.0f };
 }
 
-juce::Rectangle<int> AddModuleMenu::itemBounds (int index) const noexcept
+juce::Rectangle<float> AddModuleMenu::randomBounds() const noexcept { return closeBounds().translated (-122.0f, 0.0f); }
+
+juce::Rectangle<float> AddModuleMenu::itemBounds (int index) const noexcept
 {
-    const auto p = panelBounds();
-    const auto columnWidth = (width - 2 * padding - itemGap) / 2;
-    const auto top = p.getY() + padding + 26 + 12;
-    return { p.getX() + padding + (index % 2) * (columnWidth + itemGap), top + (index / 2) * (itemHeight + itemGap), columnWidth, itemHeight };
+    const auto inner = panelBounds().reduced (26.0f, 0.0f);
+    const auto width = (inner.getWidth() - cardGap * static_cast<float> (columns - 1)) / static_cast<float> (columns);
+    return { inner.getX() + static_cast<float> (index % columns) * (width + cardGap),
+             inner.getY() + 66.0f + static_cast<float> (index / columns) * (cardHeight + cardGap), width, cardHeight };
 }
 
 bool AddModuleMenu::isAvailable (ModuleId module) const noexcept
 {
-    return module != ModuleId::glue && ! model::inRack (units, module)
-        && model::moduleUnitCount (units) < model::maxRackModules;
+    return module != ModuleId::glue && ! model::inRack (units, module) && model::moduleUnitCount (units) < model::maxRackModules;
+}
+
+bool AddModuleMenu::hitTest (int x, int y)
+{
+    juce::ignoreUnused (x);
+    return y >= 126 && y < 660;
 }
 
 void AddModuleMenu::paint (juce::Graphics& g)
 {
-    g.fillAll (col::veil);
+    art.setScale (g.getInternalContext().getPhysicalPixelScaleFactor());
+    const auto panel = panelBounds();
+    paint::paper (g, panel);
 
-    const auto panel = panelBounds().toFloat();
-    juce::DropShadow (col::black.withAlpha (0.7f), 40, { 0, 18 }).drawForRectangle (g, panel.toNearestInt());
-    g.setColour (col::menu);
-    g.fillRoundedRectangle (panel, theme::size::cornerMedium);
-    g.setColour (col::menuLip);
-    g.fillRect (panel.reduced (6.0f, 0.0f).withTrimmedTop (1.0f).withHeight (1.0f));
-    g.setColour (col::line);
-    g.drawRoundedRectangle (panel.reduced (0.5f), theme::size::cornerMedium, 1.0f);
+    paint::text (g, pb::tr ("add.title", model::moduleUnitCount (units) + 1), { panel.getX() + 26.0f, panel.getY() + 20.0f, 700.0f, 32.0f },
+                 theme::condensedFont (size::fontTitle, theme::Weight::extraBold), col::ink, 1.0f, juce::Justification::centredLeft);
 
-    // Head.
-    const auto head = juce::Rectangle<float> (panel.getX() + padding, panel.getY() + padding, panel.getWidth() - 2.0f * padding, 26.0f);
-    const auto titleFont = theme::condensedFont (15.0f, theme::Weight::extraBold);
-    const auto title = pb::tr ("add.title");
-    const auto titleW = theme::trackedWidth (titleFont, title, 2.4f);
-
-    g.setColour (col::text);
-    g.setFont (titleFont);
-    theme::drawTracked (g, title, head, 2.4f, juce::Justification::left);
-
-    const auto count = model::moduleUnitCount (units);
-    g.setColour (col::label);
-    g.setFont (theme::monoFont (9.0f));
-    theme::drawTracked (g, count >= model::maxRackModules ? pb::tr ("add.full")
-                                                         : pb::tr ("add.slotOf", count + 1, model::maxRackModules),
-                        head.withTrimmedLeft (titleW + 10.0f), 1.08f, juce::Justification::left);
-
+    for (const auto& [area, label] : { std::pair<juce::Rectangle<float>, juce::String> { randomBounds(), pb::tr ("add.random") }, { closeBounds(), pb::tr ("panel.close") } })
     {
-        const auto box = closeBounds().toFloat();
-        g.setColour (box.contains (mouse.toFloat()) ? col::keyTop : col::menuItem);
-        g.fillRoundedRectangle (box, theme::size::cornerSmall);
-        g.setColour (col::line);
-        g.drawRoundedRectangle (box.reduced (0.5f), theme::size::cornerSmall, 1.0f);
-        paint::icon (g, paint::Icon::cross, box, 12.0f, col::light, 2.4f);
+        art.draw (g, Sprite::wide, area.getPosition());
+
+        if (area.contains (mouse))
+        {
+            g.setColour (juce::Colours::white.withAlpha (0.08f));
+            g.fillRoundedRectangle (area.reduced (3.0f), size::cornerKey - 2.0f);
+        }
+
+        paint::text (g, label, area.reduced (6.0f, 0.0f), theme::condensedFont (size::fontKey), col::text, 0.8f);
     }
 
-    // The eleven modules.
     for (int i = 0; i < numEffectModules; ++i)
     {
         const auto module = static_cast<ModuleId> (i);
-        const auto box = itemBounds (i).toFloat();
+        const auto card = itemBounds (i);
         const auto available = isAvailable (module);
-        const auto inChain = model::inRack (units, module);
+        const auto alpha = available ? 1.0f : 0.4f;
 
-        juce::Graphics::ScopedSaveState save (g);
+        g.setColour (col::cardFoot.withMultipliedAlpha (alpha));
+        g.fillRoundedRectangle (card.translated (0.0f, 2.0f), size::cornerCard);
+        g.setColour ((available && card.contains (mouse) ? col::cardHover : col::card).withMultipliedAlpha (alpha));
+        g.fillRoundedRectangle (card, size::cornerCard);
+        g.setColour (col::cardEdge.withMultipliedAlpha (alpha));
+        g.drawRoundedRectangle (card.reduced (0.5f), size::cornerCard, 1.0f);
 
-        if (! available)
-            g.beginTransparencyLayer (0.5f);
-
-        g.setColour (available ? (box.contains (mouse.toFloat()) ? col::keyTop : col::menuItem) : col::menuItemOff);
-        g.fillRoundedRectangle (box, theme::size::cornerSmall);
-        g.setColour (available ? col::line : col::menuItem);
-        g.drawRoundedRectangle (box.reduced (0.5f), theme::size::cornerSmall, 1.0f);
-
-        g.setColour (theme::moduleColour (i));
-        g.fillRoundedRectangle (box.getX() + 10.0f, box.getCentreY() - 5.0f, 10.0f, 10.0f, 2.0f);
-
-        const auto text = box.withTrimmedLeft (29.0f).withTrimmedRight (inChain ? 56.0f : 10.0f);
-        g.setColour (col::text);
-        g.setFont (theme::condensedFont (13.0f, theme::Weight::bold));
-        theme::drawTracked (g, juce::String (info (module).displayName).toUpperCase(), text.withY (box.getY() + 9.0f).withHeight (13.0f), 1.04f,
-                            juce::Justification::left);
-
-        g.setColour (col::label);
-        g.setFont (theme::sansFont (10.5f));
-        g.drawText (model::moduleDescription (module), text.withY (box.getY() + 24.0f).withHeight (12.0f), juce::Justification::centredLeft, true);
-
-        if (inChain)
-            paint::tag (g, { box.getRight() - 52.0f, box.getCentreY() - 6.5f, 44.0f, 13.0f }, pb::tr ("add.inChain"), paint::TagKind::plain);
-
-        if (! available)
-            g.endTransparencyLayer();
+        art.drawSymbol (g, module, { card.getCentreX() - symbolSize * 0.5f, card.getY() + 12.0f }, symbolSize, alpha);
+        paint::text (g, juce::String (info (module).displayName).toUpperCase(), { card.getX() + 6.0f, card.getY() + 90.0f, card.getWidth() - 12.0f, 20.0f },
+                     theme::condensedFont (size::fontCard, theme::Weight::extraBold), col::ink.withMultipliedAlpha (alpha), 0.8f);
+        paint::text (g, available ? model::moduleDescription (module) : pb::tr ("add.inChain"),
+                     { card.getX() + 6.0f, card.getY() + 111.0f, card.getWidth() - 12.0f, 16.0f },
+                     theme::condensedFont (size::fontKey, theme::Weight::semiBold), col::inkSoft.withMultipliedAlpha (juce::jmax (alpha, 0.7f)));
     }
-
-    const auto foot = juce::Rectangle<float> (panel.getX() + padding, itemBounds (numEffectModules - 1).getBottom() + 12.0f,
-                                              panel.getWidth() - 2.0f * padding, 1.0f);
-    g.setColour (col::lineDim);
-    g.fillRect (foot);
-    g.setColour (col::label);
-    g.setFont (theme::monoFont (9.0f));
-    theme::drawTracked (g, pb::tr ("add.hint"), foot.withY (foot.getY() + 10.0f).withHeight (10.0f),
-                        0.9f, juce::Justification::left);
 }
 
 void AddModuleMenu::mouseMove (const juce::MouseEvent& event)
 {
-    mouse = event.getPosition();
-    repaint (panelBounds());
+    mouse = event.position;
+    repaint (panelBounds().getSmallestIntegerContainer());
 }
 
 void AddModuleMenu::mouseDown (const juce::MouseEvent& event)
 {
-    const auto at = event.getPosition();
+    const auto at = event.position;
 
     if (! panelBounds().contains (at) || closeBounds().contains (at))
     {
         if (onDismiss != nullptr)
             onDismiss();
+
+        return;
+    }
+
+    if (randomBounds().contains (at))
+    {
+        if (onRandom != nullptr)
+            onRandom();
 
         return;
     }

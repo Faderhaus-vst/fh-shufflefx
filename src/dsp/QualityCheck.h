@@ -4,6 +4,7 @@
 #include "core/Recipe.h"
 #include "core/Variety.h"
 
+#include <atomic>
 #include <memory>
 #include <vector>
 
@@ -23,7 +24,7 @@ class ShuffleEngine;
 
     Pure function of the recipe: the probe is generated, not loaded, the engine is prepared fresh for every
     check, and the render uses its own fixed play head. The same recipe gives the same report on every
-    machine. Message thread only - it allocates. */
+    machine. It allocates, so never on the audio thread; one thread at a time per object. */
 namespace quality
 {
 
@@ -40,7 +41,8 @@ enum class Problem : std::uint8_t
     bassLoss,      ///< the low end is gone
     dull,          ///< the highs are gone
     harsh,         ///< the upper mids are pushed far above the dry balance
-    boomy          ///< the low end is pushed far above the dry balance
+    boomy,         ///< the low end is pushed far above the dry balance
+    tooMild        ///< the chain leaves the sound about as it was (D-147)
 };
 
 const char* nameOf (Problem p) noexcept;
@@ -64,6 +66,11 @@ struct Report
     double demandDb = 0.0;      ///< what the autogain asked for, averaged over the settled part
     double gainDb = 0.0;        ///< what it applied, the same way
 
+    /** How far the chain moved the sound from the dry probe (D-147): the mean distance in dB between the two
+        spectrograms, 20 bands by 46 ms, each with its own level taken out. A louder or quieter copy of the
+        input is 0; what counts is a different spectrum or a different rhythm. */
+    double changeDb = 0.0;
+
     bool passed() const noexcept { return problem == Problem::none; }
 };
 
@@ -81,6 +88,11 @@ struct Limits
     double maxHighLossDb = 15.0;
     double maxHarshGainDb = 9.0;
     double maxBoomGainDb = 9.0;
+
+    /** The least a shuffle may change the sound, per mode: Subtle, Rhythmic, Dirty, Chaos. The untouched
+        probe through Glue measures 0.65. */
+    double minChangeDb[4] = { 3.0, 7.0, 7.0, 8.0 };
+    double oneEffectShare = 0.75;    ///< one effect alone need not do as much
 };
 
 inline constexpr double probeSampleRate = 22050.0;
@@ -98,8 +110,9 @@ public:
     Checker();
     ~Checker();
 
-    /** Renders `recipe` exactly as the engine would play it at Amount 1 and full mix. */
-    Report check (const Recipe& recipe);
+    /** Renders `recipe` exactly as the engine would play it at Amount 1 and full mix. Once `abandon` is set it
+        gives up within a block, and the report means nothing. */
+    Report check (const Recipe& recipe, const std::atomic<bool>* abandon = nullptr);
 
     /** The rendered output of the last check, left channel. For the example files and for tests. */
     const std::vector<float>& lastLeft() const noexcept { return left; }
@@ -114,20 +127,28 @@ private:
 };
 
 /** How many candidates SHUFFLE renders at most before it takes the least bad one. */
-inline constexpr int maxChecksPerShuffle = 12;    // three batches of four at most
+inline constexpr int maxChecksPerShuffle = 20;    // five groups of four at most; only long chains need them
+
+/** Rendered together, and the winner is taken from them. A constant, never the number of threads: the same
+    shuffle must give the same chain on every machine. */
+inline constexpr std::size_t candidatesPerGroup = 4;
 
 /** What a candidate seed would play once the shuffle has run: the overrides a shuffle keeps (`kept`, from
-    `overrides::forShuffle`), the locks read against the recipe standing now, the hand-dragged order and the
+    `overrides::afterShuffle`), the locks read against the recipe standing now, the hand-dragged order and the
     held locks - the same steps as `refreshRecipe` in the processor. Locked modules are in every candidate
     unchanged, so the check never rolls them again. */
 Recipe effectiveFor (std::uint32_t candidate, const Overrides& kept, const Recipe& standing);
 
-/** One checker per thread, so the candidates of a shuffle are rendered side by side. */
+/** One checker per thread, so the candidates of a shuffle are rendered side by side. A pool of one renders on
+    the thread that asks. */
 class Pool
 {
 public:
-    Pool();
+    explicit Pool (int threads = defaultSize());
     ~Pool();
+
+    /** Four, or as many as the machine has. */
+    static int defaultSize();
 
     int size() const noexcept { return static_cast<int> (checkers.size()); }
     Checker& operator[] (int i) noexcept { return *checkers[static_cast<size_t> (i)]; }
@@ -137,12 +158,15 @@ private:
 };
 
 /** The next seed for SHUFFLE (D-141, D-143): the variety walk, and every candidate that is new enough is
-    rendered and checked. The first candidate along the walk that is new and passes is taken; candidates are
-    rendered in batches on the pool's threads, but which one wins depends only on the walk, never on timing.
+    rendered and checked, in groups of `candidatesPerGroup`. The first group with a passing candidate decides:
+    in Subtle its first one, in the other modes the one that changes the sound most (D-147). Which one wins
+    depends only on the walk, never on timing or on the number of threads.
     After `maxChecksPerShuffle` renders the new candidate with the lowest score wins; if nothing was new, the
-    most distant one, as without the check. `checks` reports how many renders it took. */
+    most distant one, as without the check. `checks` reports how many renders it took. Once `abandon` is set
+    it returns soon, and what it returns means nothing. */
 std::uint32_t pickShuffle (std::uint32_t current, variety::History& history, const Overrides& kept,
-                           const Recipe& standing, Pool& pool, int* checks = nullptr);
+                           const Recipe& standing, Pool& pool, int* checks = nullptr,
+                           const std::atomic<bool>* abandon = nullptr);
 
 } // namespace quality
 } // namespace shufflefx

@@ -11,16 +11,15 @@ namespace shufflefx
 namespace
 {
 
-// Subtle stays musical and light, Chaos goes wide and strong. The intensity ranges are the former layer's
-// ranges at each mode's default Colour (D-141: 35 % + 65 % of Colour), so a mode colours about as much as
-// it did with the Colour control where the mode put it. Tuning by ear is still open (D-142).
+// Every mode is meant to be heard at once (D-147): Subtle colours, the other three transform. The curve
+// stays under full depth where an effect at nothing would only sound like a gap.
 constexpr ColourModeProfile profiles[4] =
 {
     //  intensity     mix          lfo%  lfo depth
-    {   0.08, 0.30,   0.25, 0.50,  45,   0.10, 0.35 },   // Subtle
-    {   0.21, 0.55,   0.35, 0.70,  85,   0.30, 0.75 },   // Rhythmic
-    {   0.35, 0.75,   0.40, 0.75,  70,   0.25, 0.65 },   // Dirty
-    {   0.40, 0.80,   0.45, 0.75,  95,   0.35, 0.85 }    // Chaos
+    {   0.25, 0.55,   0.35, 0.60,  45,   0.10, 0.35 },   // Subtle
+    {   0.50, 0.85,   0.65, 0.95,  85,   0.30, 0.70 },   // Rhythmic
+    {   0.60, 0.95,   0.65, 0.95,  70,   0.25, 0.60 },   // Dirty
+    {   0.60, 1.00,   0.70, 1.00,  90,   0.35, 0.80 }    // Chaos
 };
 
 } // namespace

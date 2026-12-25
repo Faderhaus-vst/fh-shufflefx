@@ -184,7 +184,8 @@ TEST_CASE ("A typical edit fits in twelve characters", "[delta]")
     Overrides oneRemoval;
     overrides::remove (oneRemoval, module);
 
-    const auto removal = delta::encode (recipe, oneRemoval);
+    const auto removal = delta::encode (RecipeGenerator::generate (value, overrides::locksFor (oneRemoval, recipe)), oneRemoval);
+    CHECK (removal.isNotEmpty());
     INFO ("one removal: " << removal << " (" << removal.length() << ")");
     CHECK (removal.length() <= 12);
 }
@@ -209,7 +210,7 @@ TEST_CASE ("Structure, slots and order all come back", "[delta]")
 
         if (! recipe.isActive (module) && module != ModuleId::glue && module != ModuleId::time)
         {
-            overrides::add (stored, module);
+            overrides::add (stored, recipe, module);
             break;
         }
     }
@@ -224,7 +225,9 @@ TEST_CASE ("Structure, slots and order all come back", "[delta]")
             break;
         }
 
-    const auto text = delta::toString (value, recipe, stored);
+    overrides::applyOrder (rebuilt, stored);
+
+    const auto text = delta::toString (value, rebuilt, stored);
     INFO (text << " (" << text.length() << " characters)");
 
     delta::Parsed parsed;
@@ -322,7 +325,7 @@ TEST_CASE ("A lock does not travel", "[delta]")
     REQUIRE (module != ModuleId::glue);
 
     Overrides stored;
-    overrides::toggleLock (stored, recipe, module);
+    overrides::toggleLock (stored, recipe, recipe, module);
 
     // Locking stores the rolled values, which equal the seed's own - so there is nothing to say.
     CHECK (delta::encode (recipe, stored).isEmpty());
@@ -381,7 +384,7 @@ TEST_CASE ("A broken delta is refused, not repaired", "[delta]")
     // A version this build does not know is refused as that, not as a bad checksum: the first three bits
     // are the format version and nothing after them can be trusted to mean what it says.
     const auto otherVersion = seed::toString (value) + "*" + juce::String::charToString (
-        juce::juce_wchar (seed::alphabet[16])) + body.substring (1);
+        juce::juce_wchar (seed::alphabet[28])) + body.substring (1);
 
     delta::fromString (otherVersion, parsed, deltaResult);
     INFO ("other version: " << otherVersion);

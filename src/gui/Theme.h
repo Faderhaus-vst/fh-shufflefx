@@ -2,178 +2,120 @@
 
 #include <juce_graphics/juce_graphics.h>
 
-/** Colour, type and size tokens of the "Effekt-Rack" design (DESIGN.md 12, D-133).
+/** Colour, type and size tokens of the slot machine (DESIGN.md 12, D-145).
 
     All GUI code reads from here; no colour or size literals in component code (CLAUDE.md, GUI). The values
-    are the prototype's (`ShuffleFX_Prototyp_Main.dc.html`, kept with the handoff) - where the handoff text
-    and the prototype disagree, the prototype wins, and so it does here.
-
-    The corner radii and the 20 px icon grid still come from the shared design system of all own plugins
-    (D-130). Colours and faces are ShuffleFX's own. */
+    are those of the approved draft. The machine itself is a picture (`assets/machine`); these are the colours
+    of what is drawn on it. */
 namespace shufflefx::theme
 {
 
 namespace colour
 {
-    // --- surfaces ---------------------------------------------------------------------------------------
-    inline const juce::Colour bg          { 0xff0c0d0f };   ///< window
-    inline const juce::Colour rackTop     { 0xff050506 };   ///< rack interior, vertical gradient
-    inline const juce::Colour rackMid     { 0xff0b0c0e };
-    inline const juce::Colour rackBottom  { 0xff070809 };
-    inline const juce::Colour rackEdge    { 0xff1c1e22 };
+    inline const juce::Colour black      { 0xff000000 };
+    inline const juce::Colour bg         { 0xff07080a };   ///< behind the machine
 
-    inline const juce::Colour plateTop    { 0xff393c42 };   ///< front plate at 0 %
-    inline const juce::Colour plateMid1   { 0xff2c2f34 };   ///< 7 %
-    inline const juce::Colour plateMid2   { 0xff26282d };   ///< 55 %
-    inline const juce::Colour plateBottom { 0xff1e2024 };   ///< 100 %
-    inline const juce::Colour stripTop    { 0xff33363b };   ///< the 30 px strip
+    // --- text on the machine ------------------------------------------------------------------------------
+    inline const juce::Colour text       { 0xfff3efe6 };   ///< values, key captions
+    inline const juce::Colour textMaster { 0xffe9e6df };   ///< names on the console
+    inline const juce::Colour label      { 0xffd6d2ca };   ///< knob names
+    inline const juce::Colour textDim    { 0xffb9b6b0 };
+    inline const juce::Colour textHost   { 0xfff0dfd6 };   ///< on the red paint
+    inline const juce::Colour textOff    { 0xff9a968f };   ///< the icon of a dark lamp
+    inline const juce::Colour lcdLabel   { 0xffd9a85a };
 
-    inline const juce::Colour headerTop    { 0xff26282d };
-    inline const juce::Colour headerBottom { 0xff17181b };
-    inline const juce::Colour footer       { 0xff111214 };
-    inline const juce::Colour footerLine   { 0xff1e2024 };
+    // --- light --------------------------------------------------------------------------------------------
+    inline const juce::Colour amber      { 0xffffb224 };   ///< values, arcs, digits
+    inline const juce::Colour amberValue { 0xffffc766 };
+    inline const juce::Colour amberGlow  { 0xffff9614 };
+    inline const juce::Colour amberDim   { 0xff7a5218 };   ///< the range the machine rolls from
+    inline const juce::Colour glowRing   { 0xffffc044 };   ///< the two slow reels at the end of a long spin
+    inline const juce::Colour glowInner  { 0xffffaa28 };
+    inline const juce::Colour cyan       { 0xff4cd4e0 };   ///< **only** hold and hand changes
+    inline const juce::Colour cyanText   { 0xff7fe9f2 };
+    inline const juce::Colour clip       { 0xffff5a36 };
+    inline const juce::Colour danger     { 0xffb3210f };
 
-    inline const juce::Colour line      { 0xff3a3d44 };     ///< frames, inactive elements
-    inline const juce::Colour lineDim   { 0xff2a2c31 };
-    inline const juce::Colour lineMid   { 0xff4a4e57 };     ///< bar starts, ticks, LED outer ring
-    inline const juce::Colour edgeDark  { 0xff0b0c0e };     ///< button rim, grooves
-    inline const juce::Colour black     { 0xff000000 };
-    inline const juce::Colour grooveDark  { 0xff131417 };
-    inline const juce::Colour grooveLight { 0xff383b42 };
-    inline const juce::Colour grooveLip   { 0xff34373e };
+    // --- unlit --------------------------------------------------------------------------------------------
+    inline const juce::Colour segOff     { 0xff2a2520 };
+    inline const juce::Colour knobTrack  { 0xff08080a };
+    inline const juce::Colour grid       { 0xff3a2a12 };
+    inline const juce::Colour scopeIn    { 0xff85817b };
+    inline const juce::Colour display    { 0xff0b0806 };
 
-    inline const juce::Colour menu      { 0xff1c1e22 };     ///< popovers
-    inline const juce::Colour menuRow   { 0xff202226 };
-    inline const juce::Colour menuItem  { 0xff24262b };
-    inline const juce::Colour menuItemOff { 0xff16171a };
-    inline const juce::Colour menuLip   { 0xff2f3238 };
-    inline const juce::Colour veil      { 0x8c040506 };     ///< 55 % behind the add menu
-    inline const juce::Colour danger    { 0xffff5a36 };
+    // --- captions on lit keys -----------------------------------------------------------------------------
+    inline const juce::Colour onAmber    { 0xff2a1002 };
+    inline const juce::Colour onAmberLip { 0xffffdca0 };
+    inline const juce::Colour onCyan     { 0xff04252a };
+    inline const juce::Colour onLamp     { 0xff5a1a00 };
+    inline const juce::Colour modeOff    { 0xfff6dcb8 };
+    inline const juce::Colour pointer    { 0xff17181b };
+    inline const juce::Colour pointerRed { 0xfffff3dc };
+    inline const juce::Colour shuffleTop { 0xffffebaa };
+    inline const juce::Colour shuffleLow { 0xffbe2800 };
+    inline const juce::Colour shuffleOff { 0xb01a0c04 };   // over the lit key: INSTANT is off
+    inline const juce::Colour lampOn     { 0xfffff6d8 };
+    inline const juce::Colour lampOff    { 0xff1c0d05 };
 
-    inline const juce::Colour displayIn   { 0xff0e1113 };   ///< signal and shape display, radial
-    inline const juce::Colour displayOut  { 0xff050607 };
-    inline const juce::Colour displayGrid { 0xff161a1c };
-    inline const juce::Colour lcdIn       { 0xff2a1c06 };   ///< seed and mix LCD, radial from below
-    inline const juce::Colour lcdOut      { 0xff120d05 };
-    inline const juce::Colour lcdField    { 0xff140f06 };
-    inline const juce::Colour lcdFrame    { 0xff6b5320 };
-    inline const juce::Colour lcdLabel    { 0xffa3803f };
-    inline const juce::Colour favRow      { 0xff2a2418 };
+    // --- the reels ----------------------------------------------------------------------------------------
+    inline const juce::Colour ink        { 0xff2a1410 };   ///< printed on the reels and on paper
+    inline const juce::Colour reelShade  { 0xff0c0402 };
+    inline const juce::Colour reelLight  { 0xfffff0d2 };
+    inline const juce::Colour glueText   { 0xffffffff };
+    inline const juce::Colour glueSub    { 0xfff3eee4 };
+    inline const juce::Colour tagDark    { 0xff24262b };
 
-    inline const juce::Colour segOff      { 0xff0e0f11 };   ///< unlit segment
-    inline const juce::Colour budgetOff   { 0xff24262b };
-
-    // --- text -------------------------------------------------------------------------------------------
-    inline const juce::Colour text      { 0xfff1f2f4 };     ///< names
-    inline const juce::Colour textValue { 0xffe6e7ea };     ///< values
-    inline const juce::Colour textIcon  { 0xffd5d8dd };     ///< icons on raised keys
-    inline const juce::Colour label     { 0xffa3a8b1 };     ///< knob labels
-    inline const juce::Colour textDim   { 0xff8a8f98 };     ///< side text, muted names
-    inline const juce::Colour textOnAmber { 0xff1a1206 };
-    inline const juce::Colour muted     { 0xff5d636d };     ///< arcs and fills of a muted module
-    inline const juce::Colour scopeIn   { 0xff6b7079 };
-    inline const juce::Colour grip      { 0xff6b7079 };
-    inline const juce::Colour light     { 0xffc9ccd2 };
-
-    // --- signal colours ---------------------------------------------------------------------------------
-    inline const juce::Colour amber      { 0xffffb224 };    ///< values, random range, SHUFFLE, LCD text
-    inline const juce::Colour amberDark  { 0xfff59e0b };
-    inline const juce::Colour amberLight { 0xffffc24d };
-    inline const juce::Colour amberTop   { 0xffffc65a };
-    inline const juce::Colour amberHoverTop    { 0xffffd27a };
-    inline const juce::Colour amberHoverBottom { 0xffffae2b };
-    inline const juce::Colour amberRim   { 0xff8f5604 };
-    inline const juce::Colour shuffleFrame { 0xff3e4148 };
-    inline const juce::Colour cyan       { 0xff4cd4e0 };    ///< **only** locks and hand changes
-    inline const juce::Colour cyanTop    { 0xff86edf4 };
-    inline const juce::Colour cyanBottom { 0xff2fb6c3 };
-    inline const juce::Colour cyanRim    { 0xff0b3b40 };
-    inline const juce::Colour cyanText   { 0xff071214 };
-    inline const juce::Colour cyanIcon   { 0xff06171a };
-    inline const juce::Colour clip       { 0xffff5a36 };    ///< top three meter segments
-
-    // --- keys -------------------------------------------------------------------------------------------
-    inline const juce::Colour keyTop      { 0xff3b3e44 };
-    inline const juce::Colour keyBottom   { 0xff24262b };
-    inline const juce::Colour keyHoverTop { 0xff464a51 };
-    inline const juce::Colour keyHoverBottom { 0xff2b2e33 };
-    inline const juce::Colour keyDownTop  { 0xff121316 };
-    inline const juce::Colour keyDownBottom { 0xff1d1f23 };
-    inline const juce::Colour keyDownRim  { 0xff050506 };
-    inline const juce::Colour autoTop     { 0xff22343a };
-    inline const juce::Colour autoBottom  { 0xff152126 };
-    inline const juce::Colour shapeKeyTop { 0xff34373d };
-    inline const juce::Colour shapeKeyBottom { 0xff202227 };
-    inline const juce::Colour styleOnTop  { 0xff363940 };
-    inline const juce::Colour styleOnBottom { 0xff2a2d33 };
-    inline const juce::Colour removedText { 0xff1a1c20 };
-
-    // --- metal ------------------------------------------------------------------------------------------
-    inline const juce::Colour railLight  { 0xff3e4147 };
-    inline const juce::Colour railMid    { 0xff25272c };
-    inline const juce::Colour railDark   { 0xff16171a };
-    inline const juce::Colour railEdge   { 0xff0a0b0c };
-    inline const juce::Colour railHole   { 0xff030304 };
-    inline const juce::Colour screwLight { 0xff9a9ea6 };
-    inline const juce::Colour screwMid   { 0xff55585f };
-    inline const juce::Colour screwDark  { 0xff26282d };
-    inline const juce::Colour screwSlot  { 0xff0e0f11 };
-    inline const juce::Colour knobTrack  { 0xff08090a };
-    inline const juce::Colour skirtTop   { 0xff666a72 };
-    inline const juce::Colour skirtMid   { 0xff34373d };
-    inline const juce::Colour skirtBottom { 0xff141518 };
-    inline const juce::Colour capLight   { 0xff5a5e66 };
-    inline const juce::Colour capMid     { 0xff2d3035 };
-    inline const juce::Colour capDark    { 0xff1b1d21 };
-    inline const juce::Colour faderTop   { 0xfff4f5f7 };
-    inline const juce::Colour faderMid   { 0xffc4c8ce };
-    inline const juce::Colour faderGroove { 0xff4f545c };
-    inline const juce::Colour faderBottom { 0xff9da2aa };
-    inline const juce::Colour ledRing    { 0xff0a0b0c };
-    inline const juce::Colour ledOuter   { 0xff4a4d54 };
-    inline const juce::Colour ledOffLight { 0xff6b7079 };
-    inline const juce::Colour ledOffMid  { 0xff2f3237 };
-    inline const juce::Colour ledOffDark { 0xff17181b };
-    inline const juce::Colour ventLight  { 0xff17181b };
-    inline const juce::Colour ventDark   { 0xff0f1012 };
-    inline const juce::Colour ventEdge   { 0xff26282d };
-    inline const juce::Colour stepOffTop { 0xff26282d };
-    inline const juce::Colour stepOffBottom { 0xff141518 };
-    inline const juce::Colour bigStepOffTop { 0xff2a2d32 };
-    inline const juce::Colour stepWell   { 0xff07080a };
+    // --- the paper panels (open module, add menu, seeds) --------------------------------------------------
+    inline const juce::Colour paperTop    { 0xffefe3c8 };
+    inline const juce::Colour paperBottom { 0xffd9c8a2 };
+    inline const juce::Colour paperLip    { 0xfff7edd6 };
+    inline const juce::Colour gold        { 0xffa5701f };
+    inline const juce::Colour card        { 0xfffbf4e2 };
+    inline const juce::Colour cardHover   { 0xffffffff };
+    inline const juce::Colour cardEdge    { 0xffc4a262 };
+    inline const juce::Colour cardFoot    { 0xffa5894f };
+    inline const juce::Colour inkSoft     { 0xff5a3a22 };
+    inline const juce::Colour inkEdited   { 0xff00606b };  ///< a value set by hand, on paper
+    inline const juce::Colour slot        { 0xff241a12 };  ///< slider grooves and dark keys on paper
+    inline const juce::Colour slotHover   { 0xff3a2b1f };
+    inline const juce::Colour slotBand    { 0xff5e4015 };
+    inline const juce::Colour slotFill    { 0xffffa51f };
+    inline const juce::Colour slotLip     { 0xfffff6de };
+    inline const juce::Colour keyCream    { 0xfff3dfb4 };
+    inline const juce::Colour thumbDark   { 0xff6d7076 };
+    inline const juce::Colour thumbMid    { 0xffb9bcc2 };
+    inline const juce::Colour thumbLight  { 0xfffbfbfc };
+    inline const juce::Colour thumbEdge   { 0xff8d9096 };
 } // namespace colour
 
 namespace size
 {
-    // Window (DESIGN.md 12, D-22): unchanged by the redesign.
-    inline constexpr int windowWidth  = 960;
-    inline constexpr int windowHeight = 626;
+    // The machine is drawn on a fixed sheet and scaled as a whole (D-145).
+    inline constexpr int windowWidth  = 1414;
+    inline constexpr int windowHeight = 820;
 
-    // Type scale in CSS pixels (the em size, which is what the prototype's font-size means).
-    inline constexpr float fontLogo      = 23.0f;
-    inline constexpr float fontName      = 18.0f;
-    inline constexpr float fontNameOpen  = 22.0f;
-    inline constexpr float fontNameStrip = 14.0f;
-    inline constexpr float fontLabel     = 10.0f;
-    inline constexpr float fontValue     = 10.0f;
-    inline constexpr float fontTag       = 8.0f;
-    inline constexpr float fontFooter    = 9.5f;
-    inline constexpr float fontSeed      = 14.0f;
-    inline constexpr float fontButton    = 11.5f;
+    // Type scale in CSS pixels (the em size), as in the approved draft.
+    inline constexpr float fontTiny     = 11.0f;
+    inline constexpr float fontLabel    = 12.0f;
+    inline constexpr float fontSmall    = 13.0f;
+    inline constexpr float fontKey      = 14.0f;
+    inline constexpr float fontBody     = 15.0f;
+    inline constexpr float fontHold     = 16.0f;
+    inline constexpr float fontMode     = 17.0f;
+    inline constexpr float fontCard     = 18.0f;
+    inline constexpr float fontReel     = 20.0f;
+    inline constexpr float fontSeed     = 21.0f;
+    inline constexpr float fontTitle    = 28.0f;
+    inline constexpr float fontName     = 34.0f;
+    inline constexpr float fontInstant  = 40.0f;
+    inline constexpr float fontQuestion = 44.0f;
 
-    // Corner radii. The shared design system's scale (D-130) starts at 4; the rack plates use the 3 px
-    // the prototype draws, which is a plate edge rather than a control corner.
-    inline constexpr float cornerPlate  = 3.0f;
     inline constexpr float cornerSmall  = 4.0f;
-    inline constexpr float cornerMedium = 6.0f;
-
-    inline constexpr float iconGrid   = 20.0f;   ///< drawn symbols sit on a 20 x 20 grid ...
-    inline constexpr float iconStroke = 1.5f;    ///< ... with a 1.5 px outline (scaled with the icon)
+    inline constexpr float cornerKey    = 7.0f;
+    inline constexpr float cornerCard   = 10.0f;
+    inline constexpr float cornerReel   = 12.0f;
+    inline constexpr float cornerPaper  = 16.0f;
 } // namespace size
-
-/** The colour of each module, which is its LED, its variant line, its wet segments and its shape trace.
-    Indexed by `ModuleId`. */
-juce::Colour moduleColour (int moduleIndex) noexcept;
 
 /** A display string that is not pure ASCII.
 
@@ -194,13 +136,13 @@ inline juce::String upper (const juce::String& text)
                              .replace (utf8 ("ü"), utf8 ("Ü"));
 }
 
-/** The three embedded families (D-23, D-133). Sizes are CSS pixels: the em size, not JUCE's ascent plus
+/** The embedded families (D-23, D-133, D-145). Sizes are CSS pixels: the em size, not JUCE's ascent plus
     descent, so that 18 here is the 18 of the prototype. */
 enum class Weight { semiBold, bold, extraBold };
 
 juce::Font condensedFont (float cssPixels, Weight weight = Weight::bold);   ///< Barlow Condensed
 juce::Font monoFont (float cssPixels, bool bold = false);                   ///< JetBrains Mono
-juce::Font sansFont (float cssPixels);                                      ///< Archivo, menu descriptions
+juce::Font digitFont (float cssPixels);                                     ///< DSEG14, the counters
 
 /** Draws `label` with extra pixels between the letters (`letter-spacing`). JUCE has no tracking of its own. */
 void drawTracked (juce::Graphics& g, const juce::String& label, juce::Rectangle<float> area,
@@ -208,12 +150,5 @@ void drawTracked (juce::Graphics& g, const juce::String& label, juce::Rectangle<
 
 /** The width `drawTracked` uses for `label` in `font`. */
 float trackedWidth (const juce::Font& font, const juce::String& label, float tracking);
-
-/** The 20 x 20 icon cell centred in `area` (or smaller, if `area` is). */
-inline juce::Rectangle<float> iconCell (juce::Rectangle<float> area)
-{
-    const auto side = juce::jmin (size::iconGrid, area.getWidth(), area.getHeight());
-    return area.withSizeKeepingCentre (side, side);
-}
 
 } // namespace shufflefx::theme

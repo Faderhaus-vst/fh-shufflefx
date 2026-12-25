@@ -67,10 +67,6 @@ bool ShuffleFXProcessor::importPreset (const juce::String& json)
 
 namespace
 {
-/** The seed a fresh instance starts on. Fixed, because there is no permitted source of entropy and no
-    reason to want one: the same empty project gives the same first sound (D-76). */
-constexpr std::uint32_t initialSeedValue = 0x2A6B1D07u;
-
 /** Ranges from D-24. The units are spelled out so the automation lane in the host reads as dB and percent
     rather than as a bare number (D-80). */
 juce::AudioParameterFloat* addFloat (juce::AudioProcessor& processor, const char* id, const char* name,
@@ -85,9 +81,15 @@ juce::AudioParameterFloat* addFloat (juce::AudioProcessor& processor, const char
 }
 
 ShuffleFXProcessor::ShuffleFXProcessor()
+    : ShuffleFXProcessor (persist::History::defaultFile(), persist::Favorites::defaultFile())
+{
+}
+
+ShuffleFXProcessor::ShuffleFXProcessor (const juce::File& historyFile, const juce::File& favoritesFile)
     : AudioProcessor (BusesProperties()
                           .withInput  ("Input",  juce::AudioChannelSet::stereo(), true)
-                          .withOutput ("Output", juce::AudioChannelSet::stereo(), true))
+                          .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+      seedHistory (historyFile), favorites (favoritesFile)
 {
     // Ranges and defaults from D-24. Amount and Global Mix are shown as percent because that is how they
     // are discussed everywhere else in the design; the value the host automates is still 0 to 1.
@@ -99,6 +101,7 @@ ShuffleFXProcessor::ShuffleFXProcessor()
 
     seedValue = initialSeedValue;
     chainState.seed = seed::toString (seedValue, seedVersion);
+    chainState.nextMode = seed::modeOf (seedValue);
     refreshRecipe();
 
     undoHistory.reset (chainState);
@@ -173,27 +176,28 @@ bool ShuffleFXProcessor::setSeedText (const juce::String& text)
     if (parsed.hadDelta && deltaResult != delta::ParseResult::ok)
         return false;
 
+    // Whoever loads a sound wants that one, not the shuffle that was still on its way.
+    shuffleWanted = false;
     seedValue = parsed.seedValue;
     seedVersion = parsed.generatorVersion;
     chainState.seed = seed::toString (seedValue, seedVersion);
 
     // What the user locked stays locked and keeps its values, as through a shuffle; the seed string itself
     // carries no lock (D-117, D-140).
-    chainState.overrides = overrides::forSeedLoad (chainState.overrides, effective, parsed.overrides);
+    chainState.overrides = overrides::forSeedLoad (chainState.overrides, parsed.overrides);
+    chainState.nextMode = seed::modeOf (seedValue);
 
     refreshRecipe();
     recordUndoStep();
     return true;
 }
 
-void ShuffleFXProcessor::shuffle()
+NextShuffle::Question ShuffleFXProcessor::shuffleQuestion() const
 {
     // No entropy source is permitted anywhere (CLAUDE.md, Determinismus), so the next seed is derived from
-    // the current one. The walk is unpredictable to the ear and reproducible on paper (D-76). The mode stays
+    // the current one. The walk is unpredictable to the ear and reproducible on paper (D-76). The mode is
     // what the user chose: a shuffle draws within it and never changes it (D-134).
-    // A shuffle always lands on the current generator version.
-    seedVersion = currentGeneratorVersion;
-
+    //
     // Near-duplicate rejection (D-141): walk on along the same deterministic path until the result is far
     // enough from the last few, or take the most distant of the candidates tried. The colour modules are
     // part of the module recipe since D-142, so the fingerprint sees them like everything else.
@@ -204,14 +208,42 @@ void ShuffleFXProcessor::shuffle()
     //
     // What the user asked to keep, keeps - values included, also for modules added by hand; edits on
     // unlocked modules lapse; bypass is cleared (D-29.4, D-134).
-    const auto kept = overrides::forShuffle (chainState.overrides, effective);
+    //
+    // The number of reels stays too (D-145): only seeds that draw as many as stand now are considered, so
+    // the machine the user built is the one that spins. The style that is lit is the style it rolls in.
+    return { seed::withMode (seedValue, chainState.nextMode), varietyHistory, overrides::afterShuffle (chainState.overrides), recipe };
+}
 
-    if (qualityChecker == nullptr)
-        qualityChecker = std::make_unique<quality::Pool>();
+bool ShuffleFXProcessor::requestShuffle()
+{
+    shuffleWanted = true;
+    return finishShuffle();
+}
 
-    seedValue = quality::pickShuffle (seedValue, varietyHistory, kept, recipe, *qualityChecker);
+bool ShuffleFXProcessor::finishShuffle()
+{
+    if (! shuffleWanted)
+        return false;
+
+    // Asked anew every time: when the style or a hold changed since the click, the shuffle is the one that
+    // fits how things are now.
+    auto question = shuffleQuestion();
+    const auto answer = nextShuffle.take (question);
+
+    if (! answer.has_value())
+    {
+        nextShuffle.ask (question);
+        return false;
+    }
+
+    shuffleWanted = false;
+
+    // A shuffle always lands on the current generator version.
+    seedVersion = currentGeneratorVersion;
+    seedValue = answer->seed;
+    varietyHistory = answer->history;
     chainState.seed = seed::toString (seedValue, seedVersion);
-    chainState.overrides = kept;
+    chainState.overrides = std::move (question.kept);
 
     refreshRecipe();
     recordUndoStep();
@@ -219,6 +251,18 @@ void ShuffleFXProcessor::shuffle()
     // The list every instance shares, on disk. Not the same thing as undo, which is this instance's own
     // path and lives only as long as the editor (D-25).
     seedHistory.add (chainState.seed);
+    return true;
+}
+
+bool ShuffleFXProcessor::prepareShuffle (double nowMs)
+{
+    return ! shuffleWanted && nextShuffle.follow (shuffleQuestion(), nowMs);
+}
+
+void ShuffleFXProcessor::stopShuffling()
+{
+    shuffleWanted = false;
+    nextShuffle.stop();
 }
 
 void ShuffleFXProcessor::reorderModule (ModuleId module, int toIndex)
@@ -230,7 +274,7 @@ void ShuffleFXProcessor::reorderModule (ModuleId module, int toIndex)
 
 void ShuffleFXProcessor::unlockAll()
 {
-    overrides::unlockAll (chainState.overrides);
+    overrides::unlockAll (chainState.overrides, recipe, effective);
     refreshRecipe();
     recordUndoStep();
 }
@@ -247,7 +291,11 @@ void ShuffleFXProcessor::redo()
 
 void ShuffleFXProcessor::applyState (const ChainState& state)
 {
+    // Undo, redo and presets move the chain, not the switch on the machine.
+    shuffleWanted = false;
+    const auto instant = chainState.instantSpin;
     chainState = state;
+    chainState.instantSpin = instant;
 
     seed::Parsed parsed;
     if (seed::parse (chainState.seed, parsed) == seed::ParseResult::ok)
@@ -259,26 +307,18 @@ void ShuffleFXProcessor::applyState (const ChainState& state)
     refreshRecipe();
 }
 
-void ShuffleFXProcessor::setMode (Mode mode)
+int ShuffleFXProcessor::reelCount() const noexcept
 {
-    const auto next = seed::withMode (seedValue, mode);
-
-    if (next == seedValue)
-        return;
-
-    seedValue = next;
-    chainState.seed = seed::toString (seedValue, seedVersion);
-
-    refreshRecipe();
-    recordUndoStep();
-
-    // A new seed string, so it belongs in the list like any other (DESIGN.md 4.1: "Ergebnis ist ein neuer
-    // Seed-String mit History-Eintrag, undo-fähig").
-    seedHistory.add (chainState.seed);
+    // The rolled recipe: a bypassed module keeps its reel. Glue is not a reel.
+    return recipe.orderLength - (recipe.isActive (ModuleId::glue) ? 1 : 0);
 }
 
 void ShuffleFXProcessor::removeModule (ModuleId module)
 {
+    // The last reel stays: a machine without one has nothing to spin (D-145).
+    if (reelCount() <= RecipeGenerator::minReels || ! recipe.isActive (module))
+        return;
+
     overrides::remove (chainState.overrides, module);
     refreshRecipe();
     recordUndoStep();
@@ -286,7 +326,30 @@ void ShuffleFXProcessor::removeModule (ModuleId module)
 
 void ShuffleFXProcessor::addModule (ModuleId module)
 {
-    overrides::add (chainState.overrides, module);
+    if (reelCount() >= RecipeGenerator::maxReels || recipe.isActive (module))
+        return;
+
+    overrides::add (chainState.overrides, recipe, module);
+    refreshRecipe();
+    recordUndoStep();
+}
+
+ModuleId ShuffleFXProcessor::addRandomModule()
+{
+    const auto module = RecipeGenerator::suggestModule (recipe, chainState.nextMode, randomRound++);
+
+    if (module != ModuleId::glue)
+        addModule (module);
+
+    return module;
+}
+
+void ShuffleFXProcessor::restoreModule (ModuleId module)
+{
+    if (reelCount() >= RecipeGenerator::maxReels)
+        return;
+
+    overrides::restore (chainState.overrides, seedValue, recipe, module);
     refreshRecipe();
     recordUndoStep();
 }
@@ -295,7 +358,7 @@ void ShuffleFXProcessor::toggleLock (ModuleId module)
 {
     // Locking writes the module's current values into the override, so that the padlock holds the sound
     // and not just the name (DESIGN.md 10.2). The *effective* recipe is the one that has them.
-    overrides::toggleLock (chainState.overrides, effective, module);
+    overrides::toggleLock (chainState.overrides, recipe, effective, module);
     refreshRecipe();
     recordUndoStep();
 }
@@ -420,6 +483,7 @@ void ShuffleFXProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
     // fromMemoryBlock resets to defaults on failure, so the state is always complete afterwards.
     persist::fromMemoryBlock (data, sizeInBytes, chainState);
+    shuffleWanted = false;
 
     // A restored state carries a seed string; an empty or unreadable one falls back to the initial seed
     // rather than to silence.
@@ -434,6 +498,7 @@ void ShuffleFXProcessor::setStateInformation (const void* data, int sizeInBytes)
     {
         seedValue = initialSeedValue;
         seedVersion = currentGeneratorVersion;
+        chainState.nextMode = seed::modeOf (seedValue);
     }
 
     chainState.seed = seed::toString (seedValue, seedVersion);

@@ -36,9 +36,9 @@ SeedMenu::SeedMenu()
     setInterceptsMouseClicks (true, true);
 
     field.setFont (theme::monoFont (13.0f));
-    field.setColour (juce::TextEditor::backgroundColourId, col::lcdField);
+    field.setColour (juce::TextEditor::backgroundColourId, col::display);
     field.setColour (juce::TextEditor::textColourId, col::amber);
-    field.setColour (juce::TextEditor::outlineColourId, col::lcdFrame);
+    field.setColour (juce::TextEditor::outlineColourId, col::gold);
     field.setColour (juce::TextEditor::focusedOutlineColourId, col::amber);
     field.setColour (juce::TextEditor::highlightColourId, col::amber.withAlpha (0.3f));
     field.setColour (juce::CaretComponent::caretColourId, col::amber);
@@ -51,24 +51,24 @@ SeedMenu::SeedMenu()
         if (invalid)
         {
             invalid = false;
-            field.setColour (juce::TextEditor::outlineColourId, col::lcdFrame);
+            field.setColour (juce::TextEditor::outlineColourId, col::gold);
             repaint();
         }
     };
     addAndMakeVisible (field);
 
-    // The name for a favourite or a preset file. Plain text in the menu's own colours, not the LCD's amber.
+    // The name for a favourite or a preset file. Ink on paper, not the seed's amber.
     nameField.setFont (theme::monoFont (12.0f));
-    nameField.setColour (juce::TextEditor::backgroundColourId, col::segOff);
-    nameField.setColour (juce::TextEditor::textColourId, col::textValue);
-    nameField.setColour (juce::TextEditor::outlineColourId, col::line);
-    nameField.setColour (juce::TextEditor::focusedOutlineColourId, col::label);
+    nameField.setColour (juce::TextEditor::backgroundColourId, col::card);
+    nameField.setColour (juce::TextEditor::textColourId, col::ink);
+    nameField.setColour (juce::TextEditor::outlineColourId, col::cardEdge);
+    nameField.setColour (juce::TextEditor::focusedOutlineColourId, col::gold);
     nameField.setColour (juce::TextEditor::highlightColourId, col::amber.withAlpha (0.3f));
-    nameField.setColour (juce::CaretComponent::caretColourId, col::textValue);
+    nameField.setColour (juce::CaretComponent::caretColourId, col::ink);
     nameField.setIndents (10, 7);
     nameField.setJustification (juce::Justification::centredLeft);
     nameField.setInputRestrictions (48);
-    nameField.setTextToShowWhenEmpty ("NAME", col::textDim);
+    nameField.setTextToShowWhenEmpty ("NAME", col::inkSoft);
     nameField.onReturnKey = [this]
     {
         if (onSaveFavorite != nullptr)
@@ -112,7 +112,7 @@ void SeedMenu::prepareToShow()
     invalid = false;
     copied = false;
     scroll = 0;
-    field.setColour (juce::TextEditor::outlineColourId, col::lcdFrame);
+    field.setColour (juce::TextEditor::outlineColourId, col::gold);
     field.setText (modifiedSeed.isNotEmpty() ? modifiedSeed : plainSeed, false);
     field.selectAll();
 }
@@ -235,147 +235,99 @@ void SeedMenu::resized()
 void SeedMenu::paint (juce::Graphics& g)
 {
     const auto panel = panelBounds().toFloat();
+    paint::paper (g, panel);
 
-    juce::DropShadow (col::black.withAlpha (0.7f), 40, { 0, 18 }).drawForRectangle (g, panel.toNearestInt());
-    g.setColour (col::menu);
-    g.fillRoundedRectangle (panel, theme::size::cornerMedium);
-    g.setColour (col::menuLip);
-    g.fillRect (panel.reduced (6.0f, 0.0f).withTrimmedTop (1.0f).withHeight (1.0f));
-    g.setColour (col::line);
-    g.drawRoundedRectangle (panel.reduced (0.5f), theme::size::cornerMedium, 1.0f);
-
-    const auto buttonFont = theme::condensedFont (11.0f, theme::Weight::bold);
-
-    g.setColour (col::label);
-    g.setFont (theme::condensedFont (10.5f, theme::Weight::bold));
-    theme::drawTracked (g, pb::tr ("seed.enter"),
-                        { panel.getX() + padding, panel.getY() + padding, panel.getWidth() - 2.0f * padding, 10.0f }, 1.89f,
-                        juce::Justification::left);
+    const auto keyFont = theme::condensedFont (theme::size::fontSmall);
+    const auto headline = juce::Rectangle<float> (panel.getX() + padding, panel.getY() + padding, panel.getWidth() - 2.0f * padding, 12.0f);
+    paint::text (g, pb::tr ("seed.enter"), headline, theme::condensedFont (theme::size::fontKey), col::ink, 1.0f, juce::Justification::centredLeft);
 
     if (invalid)
-    {
-        g.setColour (col::danger);
-        g.setFont (theme::monoFont (8.0f));
-        theme::drawTracked (g, pb::tr ("seed.invalid"), { panel.getX() + padding, panel.getY() + padding, panel.getWidth() - 2.0f * padding, 10.0f }, 0.8f,
-                            juce::Justification::right);
-    }
+        paint::text (g, pb::tr ("seed.invalid"), headline, keyFont, col::danger, 0.8f, juce::Justification::centredRight);
 
-    // LADEN
+    const auto menuKey = [&] (juce::Rectangle<int> bounds, const juce::String& label, std::optional<paint::Icon> symbol, bool lit)
     {
-        const auto box = loadBounds().toFloat();
-        g.setColour (box.contains (mouse.toFloat()) ? col::amberHoverTop : col::amber);
-        g.fillRoundedRectangle (box, theme::size::cornerSmall);
-        g.setColour (col::textOnAmber);
-        g.setFont (theme::condensedFont (11.5f, theme::Weight::extraBold));
-        theme::drawTracked (g, pb::tr ("seed.load"), box, 1.61f, juce::Justification::horizontallyCentred);
-    }
-
-    // A plain menu key: dark, framed, the label centred with an optional icon in front.
-    const auto menuKey = [&] (juce::Rectangle<int> bounds, const juce::String& text, std::optional<paint::Icon> symbol,
-                              juce::Colour ink, bool lit)
-    {
-        const auto box = bounds.toFloat();
-        g.setColour (lit ? col::favRow : (box.contains (mouse.toFloat()) ? col::keyTop : col::menuItem));
-        g.fillRoundedRectangle (box, theme::size::cornerSmall);
-        g.setColour (lit ? col::lcdFrame : col::line);
-        g.drawRoundedRectangle (box.reduced (0.5f), theme::size::cornerSmall, 1.0f);
-
-        const auto iconWidth = symbol.has_value() ? 19.0f : 0.0f;
-        const auto w = iconWidth + theme::trackedWidth (buttonFont, text, 1.54f);
-        const auto x = box.getCentreX() - w * 0.5f;
+        const auto box = bounds.toFloat().withTrimmedBottom (2.0f);
+        const auto ink = paint::paperKey (g, box, box.contains (mouse.toFloat()), lit);
+        auto caption = box.reduced (5.0f, 0.0f);
 
         if (symbol.has_value())
-            paint::icon (g, *symbol, { x, box.getCentreY() - 6.5f, 13.0f, 13.0f }, 13.0f, ink, 2.0f, lit && *symbol == paint::Icon::star);
+        {
+            const auto width = 18.0f + theme::trackedWidth (keyFont, label, 0.8f);
+            caption = caption.withSizeKeepingCentre (juce::jmin (width, caption.getWidth()), caption.getHeight());
+            paint::icon (g, *symbol, caption.removeFromLeft (18.0f).withTrimmedRight (5.0f), 13.0f, ink, 2.0f);
+        }
 
-        g.setColour (ink);
-        g.setFont (buttonFont);
-        theme::drawTracked (g, text, { x + iconWidth, box.getY(), w + 2.0f, box.getHeight() }, 1.54f, juce::Justification::left);
+        paint::text (g, label, caption, keyFont, ink, 0.8f);
     };
+
+    menuKey (loadBounds(), pb::tr ("seed.load"), std::nullopt, false);
 
     // SPEICHERN keeps the chain as a favourite under the name; lit when the chain already is one.
     {
         const auto current = modifiedSeed.isNotEmpty() ? modifiedSeed : plainSeed;
-        menuKey (saveBounds(), pb::tr ("seed.save"), std::nullopt, col::amber, isFavorite (current));
+        menuKey (saveBounds(), pb::tr ("seed.save"), std::nullopt, isFavorite (current));
     }
 
-    menuKey (copyBounds(), copied ? pb::tr ("seed.copied") : pb::tr ("seed.copy"), paint::Icon::copy, col::textValue, false);
-    menuKey (exportBounds(), "EXPORT", std::nullopt, col::textValue, false);
-    menuKey (importBounds(), "IMPORT", std::nullopt, col::textValue, false);
+    menuKey (copyBounds(), copied ? pb::tr ("seed.copied") : pb::tr ("seed.copy"), paint::Icon::copy, false);
+    menuKey (exportBounds(), "EXPORT", std::nullopt, false);
+    menuKey (importBounds(), "IMPORT", std::nullopt, false);
 
     // Tabs.
     {
         const auto line = tabBounds (Tab::history).toFloat();
-        g.setColour (col::lineDim);
+        g.setColour (col::cardEdge);
         g.fillRect (panel.getX() + padding, line.getBottom(), panel.getWidth() - 2.0f * padding, 1.0f);
 
         for (const auto which : { Tab::history, Tab::favorites })
         {
             const auto box = tabBounds (which).toFloat();
-            const auto selected = which == tab;
-            const auto text = which == Tab::history ? pb::tr ("seed.history", static_cast<int> (history.size()), maxRows)
-                                                    : pb::tr ("seed.favorites", static_cast<int> (favorites.size()));
+            const auto label = which == Tab::history ? pb::tr ("seed.history", static_cast<int> (history.size()), maxRows)
+                                                     : pb::tr ("seed.favorites", static_cast<int> (favorites.size()));
+            paint::text (g, label, box, theme::condensedFont (theme::size::fontKey), which == tab ? col::ink : col::inkSoft.withAlpha (0.75f), 1.0f);
 
-            g.setColour (selected ? col::text : col::textDim);
-            g.setFont (buttonFont);
-            theme::drawTracked (g, text, box, 1.54f, juce::Justification::horizontallyCentred);
-
-            if (selected)
+            if (which == tab)
             {
-                g.setColour (col::amber);
-                g.fillRect (box.getX(), box.getBottom() - 1.0f, box.getWidth(), 2.0f);
+                g.setColour (col::slotFill);
+                g.fillRect (box.getX(), box.getBottom() - 2.0f, box.getWidth(), 3.0f);
             }
         }
     }
 
     // Rows.
+    const auto list = listBounds();
+    juce::Graphics::ScopedSaveState save (g);
+    g.reduceClipRegion (list);
+
+    const auto current = modifiedSeed.isNotEmpty() ? modifiedSeed : plainSeed;
+
+    for (int row = 0; row < getRowCount(); ++row)
     {
-        const auto list = listBounds();
-        juce::Graphics::ScopedSaveState save (g);
-        g.reduceClipRegion (list);
+        const auto box = rowBounds (row).toFloat();
 
-        const auto current = modifiedSeed.isNotEmpty() ? modifiedSeed : plainSeed;
+        if (! box.toNearestInt().intersects (list))
+            continue;
 
-        for (int row = 0; row < getRowCount(); ++row)
-        {
-            const auto box = rowBounds (row).toFloat();
+        const auto seedText = getRowSeed (row);
+        const auto isCurrent = seedText == current || seedText == plainSeed;
+        const auto fav = tab == Tab::favorites || isFavorite (seedText);
 
-            if (! box.toNearestInt().intersects (list))
-                continue;
+        g.setColour (isCurrent ? col::slotFill : (box.contains (mouse.toFloat()) ? col::cardHover : col::card));
+        g.fillRoundedRectangle (box, theme::size::cornerSmall);
 
-            const auto seedText = getRowSeed (row);
-            const auto isCurrent = seedText == current || seedText == plainSeed;
-            const auto fav = tab == Tab::favorites || isFavorite (seedText);
+        const auto label = tab == Tab::favorites ? favorites[static_cast<size_t> (row)].name : seedText;
 
-            g.setColour (isCurrent ? col::favRow : (box.contains (mouse.toFloat()) ? col::menuItem : col::menuRow));
-            g.fillRoundedRectangle (box, theme::size::cornerSmall);
+        g.setColour (col::ink);
+        g.setFont (theme::monoFont (theme::size::fontLabel, true));
+        g.drawText (label, box.withTrimmedLeft (8.0f).withTrimmedRight (110.0f), juce::Justification::centredLeft, true);
 
-            if (isCurrent)
-            {
-                g.setColour (col::lcdFrame);
-                g.drawRoundedRectangle (box.reduced (0.5f), theme::size::cornerSmall, 1.0f);
-            }
-
-            const auto label = tab == Tab::favorites ? favorites[static_cast<size_t> (row)].name : seedText;
-
-            g.setColour (isCurrent ? col::amber : col::textValue);
-            g.setFont (theme::monoFont (11.5f));
-            g.drawText (label, box.withTrimmedLeft (8.0f).withTrimmedRight (90.0f), juce::Justification::centredLeft, true);
-
-            g.setColour (col::label);
-            g.setFont (theme::condensedFont (10.0f, theme::Weight::semiBold));
-            theme::drawTracked (g, styleOf (seedText), box.withTrimmedRight (36.0f), 1.4f, juce::Justification::right);
-
-            paint::icon (g, paint::Icon::star, starBounds (row).toFloat(), 13.0f, fav ? col::amber : col::textDim, 2.0f, fav);
-        }
-
-        if (getRowCount() == 0)
-        {
-            g.setColour (col::label);
-            g.setFont (theme::sansFont (12.0f));
-            g.drawText (tab == Tab::favorites ? pb::tr ("seed.noFavorites") : pb::tr ("seed.noHistory"),
-                        list.toFloat().withHeight (48.0f).reduced (8.0f, 0.0f), juce::Justification::centredLeft, true);
-        }
+        paint::text (g, styleOf (seedText), box.withTrimmedRight (36.0f).withLeft (box.getRight() - 110.0f), theme::condensedFont (theme::size::fontSmall),
+                     col::inkSoft, 1.0f, juce::Justification::centredRight);
+        paint::icon (g, paint::Icon::star, starBounds (row).toFloat(), 13.0f, fav ? col::danger : col::inkSoft, 2.0f, fav);
     }
+
+    if (getRowCount() == 0)
+        paint::text (g, tab == Tab::favorites ? pb::tr ("seed.noFavorites") : pb::tr ("seed.noHistory"), list.toFloat().withHeight (48.0f).reduced (8.0f, 0.0f),
+                     theme::condensedFont (theme::size::fontBody, theme::Weight::semiBold), col::inkSoft, 0.0f, juce::Justification::centredLeft);
 }
 
 // --- mouse ---------------------------------------------------------------------------------------------

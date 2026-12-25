@@ -22,7 +22,7 @@ class SeedMenu final : public juce::Component
 public:
     SeedMenu();
 
-    /** Where the popover sits, in this component's (the window's) coordinates. */
+    /** Where the popover sits, on the sheet. */
     void setAnchor (juce::Point<int> topLeft);
 
     void setSeedText (const juce::String& plain, const juce::String& modified);
@@ -50,7 +50,7 @@ public:
     std::function<void()> onImport;
     std::function<void()> onDismiss;
 
-    static constexpr int width = 304;
+    static constexpr int width = 340;
     static constexpr int listHeight = 232;
     static constexpr int rowHeight = 28;
     static constexpr int maxRows = 50;
@@ -96,7 +96,7 @@ private:
         void timerCallback() override { stopTimer(); if (done) done(); }
     };
 
-    juce::Point<int> anchor { 156, 50 };
+    juce::Point<int> anchor { 24, 112 };
     juce::String plainSeed, modifiedSeed;
     juce::StringArray history;
     std::vector<persist::Favorites::Entry> favorites;

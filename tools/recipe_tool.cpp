@@ -27,8 +27,7 @@ void dumpRecipe (const Recipe& recipe)
     juce::String out;
 
     out << "=== " << seed::toString (recipe.seed) << "   mode " << toString (recipe.mode)
-        << "   budget " << static_cast<int> (recipe.budgetUsed) << "/"
-        << static_cast<int> (RecipeGenerator::limitsFor (recipe.mode).budget)
+        << "   budget " << static_cast<int> (recipe.budgetUsed)
         << "   swing ";
 
     out << juce::String (static_cast<double> (recipe.swing) / (rangedSteps - 1) * 18.0, 1) << " %\n";
@@ -162,14 +161,12 @@ int runStats (int count)
 
     for (auto mode : modes)
     {
-        const auto limits = RecipeGenerator::limitsFor (mode);
-
         int activeCount[numEffectModules] = {};
         int sizeHistogram[numModules + 1] = {};
         int timeModeCount[numTimeModes] = {};
         int twoSlots = 0, timeActive = 0, contrastSkipped = 0, contrastApplied = 0;
         int budgetSum = 0, sizeSum = 0;
-        int overBudget = 0, overLimit = 0, classClash = 0, glueNotLast = 0;
+        int wrongCount = 0, classClash = 0, glueNotLast = 0;
 
         for (int i = 0; i < count; ++i)
         {
@@ -186,7 +183,7 @@ int runStats (int count)
 
                     const auto moduleClass = info (static_cast<ModuleId> (m)).moduleClass;
 
-                    if (moduleClass != ModuleClass::raum)
+                    if (! classAllowsSeveral (moduleClass))
                     {
                         if (seenClass[static_cast<int> (moduleClass)])
                             ++classClash;
@@ -199,8 +196,7 @@ int runStats (int count)
             sizeSum += active;
             budgetSum += static_cast<int> (recipe.budgetUsed);
 
-            if (active > limits.maxModules)  ++overLimit;
-            if (recipe.budgetUsed > limits.budget) ++overBudget;
+            if (active != RecipeGenerator::reelCountOf (recipe.seed)) ++wrongCount;
             if (recipe.orderLength == 0 || recipe.order[recipe.orderLength - 1] != static_cast<std::uint8_t> (ModuleId::glue))
                 ++glueNotLast;
 
@@ -232,8 +228,7 @@ int runStats (int count)
         }
 
         juce::String out;
-        out << "\n### " << toString (mode) << "   " << count << " seeds   max "
-            << limits.maxModules << " modules, budget " << static_cast<int> (limits.budget) << "\n\n";
+        out << "\n### " << toString (mode) << "   " << count << " seeds\n\n";
 
         out << "  module      active\n";
 
@@ -247,13 +242,12 @@ int runStats (int count)
 
         out << "\n  modules per recipe: ";
 
-        for (int n = 0; n <= limits.maxModules + 1; ++n)
+        for (int n = 0; n <= RecipeGenerator::maxReels + 1; ++n)
             if (sizeHistogram[n] > 0)
                 out << n << "x" << juce::String (100.0 * sizeHistogram[n] / count, 1) << "%  ";
 
         out << " mean " << juce::String (static_cast<double> (sizeSum) / count, 2) << "\n";
-        out << "  mean budget used:   " << juce::String (static_cast<double> (budgetSum) / count, 1)
-            << " of " << static_cast<int> (limits.budget) << "\n";
+        out << "  mean budget used:   " << juce::String (static_cast<double> (budgetSum) / count, 1) << "\n";
 
         if (timeActive > 0)
         {
@@ -279,7 +273,7 @@ int runStats (int count)
         out << "  contrast rule:      satisfied " << juce::String (100.0 * contrastApplied / count, 1)
             << " %, skipped " << juce::String (100.0 * contrastSkipped / count, 1) << " %\n";
 
-        out << "  rule violations:    over limit " << overLimit << ", over budget " << overBudget
+        out << "  rule violations:    wrong count " << wrongCount
             << ", class clash " << classClash << ", glue not last " << glueNotLast << "\n";
 
         std::printf ("%s", out.toRawUTF8());

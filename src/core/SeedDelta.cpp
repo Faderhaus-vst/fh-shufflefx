@@ -16,8 +16,10 @@ constexpr int maskBits     = 4;
 constexpr int checksumBits = 5;
 constexpr int valueBits    = 12;      ///< D-117, point three
 constexpr int slotValueBits = 10;
-constexpr int paramCountBits = 6;
-constexpr int slotCountBits = 2;
+/** Up to format 3 a string carried 63 values, three slot fields and ten places. Eight reels with everything
+    on hold are 120 values, and the rest was cut off without a word (D-145). */
+constexpr int paramCountBitsIn (int version) noexcept { return version >= 4 ? 8 : 6; }
+constexpr int slotCountBitsIn (int version) noexcept  { return version >= 4 ? 4 : 2; }
 
 constexpr int structureSection = 1 << 3;
 constexpr int paramSection     = 1 << 2;
@@ -206,12 +208,46 @@ Range editRange (const Recipe& recipe, ModuleId module, int index) noexcept
     return { lower, drawn.maximum + span * 0.5 };
 }
 
-juce::String encode (const Recipe& generated, const Overrides& stored, int asVersion)
+/** What the string has to say about the chain itself (D-145): the modules that play although the seed alone
+    does not draw them, and the ones it draws that do not. Read from the two chains and not from the flags -
+    a held reel after a spin is such a module too, and a string that left it out named another chain. */
+Overrides structureOf (const Recipe& generated)
 {
+    const auto plain = RecipeGenerator::generate (generated.seed);
+    Overrides result;
+
+    for (int m = 0; m < numEffectModules; ++m)
+    {
+        const auto module = static_cast<ModuleId> (m);
+
+        if (generated.isActive (module) && ! plain.isActive (module))
+            result.modules[info (module).id].added = true;
+        else if (! generated.isActive (module) && plain.isActive (module))
+            result.modules[info (module).id].removed = true;
+    }
+
+    return result;
+}
+
+/** The chain the decoder starts from: the seed with that structure and nothing else. Everything the string
+    says about values and order is said against this one, on both sides. */
+Recipe contextFor (std::uint32_t seedValue, const Overrides& structure)
+{
+    return RecipeGenerator::generate (seedValue, overrides::locksFor (structure, Recipe {}));
+}
+
+juce::String encode (const Recipe& rolled, const Overrides& stored, int asVersion)
+{
+    // With the hand order and the held places in it, whether or not the caller already put them there.
+    auto generated = rolled;
+    overrides::applyOrder (generated, stored);
+
     // A re-roll is resolved into plain values here (D-117): the counter is version-dependent and a shared
     // seed must sound the same after a generator bump. `applyTo` is what knows how to resolve it, and it
     // is the same function the engine goes through.
     const auto resolved = overrides::applyTo (generated, stored);
+    const auto structure = structureOf (generated);
+    const auto base = contextFor (generated.seed, structure);
 
     struct ParamEntry { int module, param; double value; };
     struct SlotEntry { int slot, field; std::uint32_t value; };
@@ -224,27 +260,29 @@ juce::String encode (const Recipe& generated, const Overrides& stored, int asVer
     for (int m = 0; m < numModules; ++m)
     {
         const auto module = static_cast<ModuleId> (m);
-        const auto found = stored.modules.find (juce::String (info (module).id));
 
-        if (found == stored.modules.end())
-            continue;
-
-        const auto& entry = found->second;
-
-        if (module != ModuleId::glue)
+        if (const auto found = structure.modules.find (juce::String (info (module).id)); found != structure.modules.end())
         {
-            if (entry.added)   added   |= 1u << m;
-            if (entry.removed) removed |= 1u << m;
+            if (found->second.added)   added |= 1u << m;
+            if (found->second.removed) removed |= 1u << m;
         }
+
+        // Not `resolved`: a bypassed module is inactive there and still has its values (D-29.4).
+        if (! generated.isActive (module))
+            continue;
 
         if (module == ModuleId::time)
         {
+            // The number of slots first: the fields of a second one need it to be there.
+            if (resolved.slotCount != base.slotCount && asVersion >= 4)
+                slots.push_back ({ 0, numSlotFields, resolved.slotCount });
+
             // Every slot field that differs from what the seed drew. A re-rolled Time is covered by the
             // same comparison, because `resolved` already carries the re-rolled slots.
             for (int slot = 0; slot < resolved.slotCount; ++slot)
             {
                 const auto& now = resolved.slots[slot];
-                const auto& seeded = generated.slots[slot];
+                const auto& seeded = base.slots[slot];
 
                 const std::uint32_t nowValues[]    = { now.mode, now.position, now.length,
                                                        now.every, now.speed, now.smooth };
@@ -267,15 +305,25 @@ juce::String encode (const Recipe& generated, const Overrides& stored, int asVer
 
             const auto now = isChoice ? static_cast<double> (resolved.param (module, p))
                                       : paramValue (resolved, module, p);
-            const auto seeded = isChoice ? static_cast<double> (generated.param (module, p))
-                                         : paramValue (generated, module, p);
+            const auto seeded = isChoice ? static_cast<double> (base.param (module, p))
+                                         : paramValue (base, module, p);
 
             if (! juce::exactlyEqual (now, seeded))
                 params.push_back ({ m, p, now });
         }
     }
 
-    std::vector<juce::String> order = stored.order;
+    std::vector<int> order;
+
+    for (int i = 0; i < generated.orderLength; ++i)
+        if (i >= base.orderLength || generated.order[i] != base.order[i])
+        {
+            for (int k = 0; k < generated.orderLength; ++k)
+                if (static_cast<ModuleId> (generated.order[k]) != ModuleId::glue)
+                    order.push_back (generated.order[k]);
+
+            break;
+        }
 
     if (params.empty() && slots.empty() && order.empty() && added == 0 && removed == 0)
         return {};
@@ -300,16 +348,16 @@ juce::String encode (const Recipe& generated, const Overrides& stored, int asVer
 
     if ((mask & paramSection) != 0)
     {
-        writer.write (static_cast<std::uint32_t> (juce::jmin (63, static_cast<int> (params.size()))),
-                      paramCountBits);
+        const auto most = static_cast<size_t> ((1 << paramCountBitsIn (asVersion)) - 1);
+        writer.write (static_cast<std::uint32_t> (juce::jmin (most, params.size())), paramCountBitsIn (asVersion));
 
         // The range of a ranged value can depend on a choice of the same module - a reverb's decay on its
         // type. The decoder only knows the choices that travel, in this order, so the range is read from the
         // generated recipe with exactly those choices written in, on both sides. Reading it from the plain
         // generated recipe clipped a decay whose type a re-roll had changed (found with D-142).
-        auto context = generated;
+        auto context = base;
 
-        for (size_t i = 0; i < params.size() && i < 63; ++i)
+        for (size_t i = 0; i < params.size() && i < most; ++i)
         {
             const auto& entry = params[i];
             const auto module = static_cast<ModuleId> (entry.module);
@@ -338,10 +386,10 @@ juce::String encode (const Recipe& generated, const Overrides& stored, int asVer
 
     if ((mask & slotSection) != 0)
     {
-        writer.write (static_cast<std::uint32_t> (juce::jmin (3, static_cast<int> (slots.size()))),
-                      slotCountBits);
+        const auto most = static_cast<size_t> ((1 << slotCountBitsIn (asVersion)) - 1);
+        writer.write (static_cast<std::uint32_t> (juce::jmin (most, slots.size())), slotCountBitsIn (asVersion));
 
-        for (size_t i = 0; i < slots.size() && i < 3; ++i)
+        for (size_t i = 0; i < slots.size() && i < most; ++i)
         {
             writer.write (static_cast<std::uint32_t> (slots[i].slot), 1);
             writer.write (static_cast<std::uint32_t> (slots[i].field), 3);
@@ -351,15 +399,11 @@ juce::String encode (const Recipe& generated, const Overrides& stored, int asVer
 
     if ((mask & orderSection) != 0)
     {
-        writer.write (static_cast<std::uint32_t> (juce::jmin (10, static_cast<int> (order.size()))), 4);
+        // Four bits are fifteen places, and there are fifteen modules besides Glue.
+        writer.write (static_cast<std::uint32_t> (order.size()), 4);
 
-        for (size_t i = 0; i < order.size() && i < 10; ++i)
-            for (int m = 0; m < numModules; ++m)
-                if (order[i] == info (static_cast<ModuleId> (m)).id)
-                {
-                    writer.write (static_cast<std::uint32_t> (m), 4);
-                    break;
-                }
+        for (const auto m : order)
+            writer.write (static_cast<std::uint32_t> (m), 4);
     }
 
     auto payload = writer.bits();
@@ -429,7 +473,7 @@ ParseResult decode (const juce::String& body, const Recipe& generated, Overrides
     {
         std::uint32_t count = 0;
 
-        if (! reader.read (paramCountBits, count))
+        if (! reader.read (paramCountBitsIn (static_cast<int> (version)), count))
             return ParseResult::badLength;
 
         auto context = generated;     // the same context the encoder used, see there
@@ -477,7 +521,7 @@ ParseResult decode (const juce::String& body, const Recipe& generated, Overrides
     {
         std::uint32_t count = 0;
 
-        if (! reader.read (slotCountBits, count))
+        if (! reader.read (slotCountBitsIn (static_cast<int> (version)), count))
             return ParseResult::badLength;
 
         for (std::uint32_t i = 0; i < count; ++i)
@@ -487,6 +531,12 @@ ParseResult decode (const juce::String& body, const Recipe& generated, Overrides
             if (! reader.read (1, slot) || ! reader.read (3, field)
                 || ! reader.read (slotValueBits, value))
                 return ParseResult::badLength;
+
+            if (static_cast<int> (field) == numSlotFields && version >= 4)
+            {
+                out.modules["time"].params["slots"] = value;
+                continue;
+            }
 
             if (static_cast<int> (field) >= numSlotFields)
                 return ParseResult::badField;
@@ -579,8 +629,7 @@ seed::ParseResult fromString (const juce::String& text, Parsed& out, ParseResult
             locksOnly.modules[id].removed = entry.removed;
         }
 
-    const auto recipe = RecipeGenerator::generate (out.seedValue,
-                                                   overrides::locksFor (locksOnly, Recipe {}));
+    const auto recipe = contextFor (out.seedValue, locksOnly);
 
     out.overrides = {};
     deltaResult = decode (body, recipe, out.overrides);

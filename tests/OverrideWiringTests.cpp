@@ -9,10 +9,10 @@
 
 #include "core/OverrideRules.h"
 #include "core/RecipeGenerator.h"
-#include "gui/Layout.h"
 #include "dsp/ShuffleEngine.h"
 #include "gui/ModuleModel.h"
-#include "gui/RackView.h"
+#include "gui/ModulePanel.h"
+#include "gui/SlotMachine.h"
 #include "persist/StateChunk.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -168,7 +168,7 @@ TEST_CASE ("Reset puts the values back and leaves the lock alone", "[wiring]")
     const auto module = firstActive (generated);
 
     Overrides stored;
-    overrides::toggleLock (stored, generated, module);
+    overrides::toggleLock (stored, generated, generated, module);
     overrides::reroll (stored, module);
     overrides::toggleBypass (stored, module);
     overrides::setParam (stored, module, "Mix", 0.42);
@@ -204,24 +204,32 @@ TEST_CASE ("The re-roll counter survives a save and reload", "[wiring]")
 namespace
 {
 
-void pressAt (juce::Component& target, juce::Point<int> point)
+void pressAt (juce::Component& target, juce::Point<float> point)
 {
-    target.mouseDown (juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), point.toFloat(),
-                                        juce::ModifierKeys(), 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &target, &target,
-                                        juce::Time(), point.toFloat(), juce::Time(), 1, false));
+    const juce::MouseEvent event (juce::Desktop::getInstance().getMainMouseSource(), point, juce::ModifierKeys(),
+                                  1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &target, &target, juce::Time(), point, juce::Time(), 1, false);
+    target.mouseDown (event);
+    target.mouseUp (event);
 }
 
-int itemOf (const RackView& rack, ModuleId module)
+/** Opens `module` of a chain in the panel, as the editor does. */
+void openIn (ModulePanel& panel, ModuleId module, const Recipe& playing, const Recipe& rolled, const Overrides& stored)
 {
-    for (int i = 0; i < static_cast<int> (rack.getItems().size()); ++i)
-    {
-        const auto& item = rack.getItems()[static_cast<size_t> (i)];
+    for (const auto& unit : model::buildUnits (rolled, playing, &stored))
+        if (unit.module == module)
+            panel.setModule (unit, model::buildFields (playing, rolled, module, &stored, 1.0), playing);
 
-        if (item.unit >= 0 && rack.getUnits()[static_cast<size_t> (item.unit)].module == module)
-            return i;
-    }
+    REQUIRE (panel.getModule() == module);
+}
 
-    return -1;
+/** The slider of a value: the lower part of its field, below the name. */
+juce::Rectangle<float> sliderOf (const ModulePanel& panel, const juce::String& key)
+{
+    for (int f = 0; f < panel.getFieldCount(); ++f)
+        if (juce::String (panel.getField (f).key) == key)
+            return panel.fieldBounds (f).withTrimmedTop (19.0f);
+
+    return {};
 }
 
 } // namespace
@@ -237,46 +245,42 @@ TEST_CASE ("A click on a slider sets the value under the pointer", "[wiring]")
     Overrides stored;
 
     if (! generated.isActive (ModuleId::filter))
-        overrides::add (stored, ModuleId::filter);
+        overrides::add (stored, generated, ModuleId::filter);
 
     // What the processor does: the generator takes the add as a lock, then the overrides go on top.
     const auto rolled = RecipeGenerator::generate (0x5EED1234u, overrides::locksFor (stored, generated));
 
-    RackView rack;
-    rack.setSize (684, 520);
-    rack.setChain (overrides::applyTo (rolled, stored), rolled, &stored, 1.0);
-    rack.setOpenModule (ModuleId::filter);
-    REQUIRE (rack.openItem() >= 0);
+    MachineArt art;
+    ModulePanel panel (art);
+    openIn (panel, ModuleId::filter, overrides::applyTo (rolled, stored), rolled, stored);
 
     const auto cutoff = model::indexOfParam (ModuleId::filter, "Cutoff");
     REQUIRE (cutoff >= 0);
 
-    const auto track = rack.sliderBounds (cutoff);
+    const auto track = sliderOf (panel, "Cutoff");
     const auto edit = model::editRange (overrides::applyTo (rolled, stored), ModuleId::filter, cutoff);
     REQUIRE (! track.isEmpty());
 
     double reported = -1.0;
     juce::String key;
-    rack.onParamChanged = [&] (ModuleId, const juce::String& k, double v) { key = k; reported = v; };
+    panel.onParamChanged = [&] (ModuleId, const juce::String& k, double v) { key = k; reported = v; };
 
-    pressAt (rack, { track.getX(), track.getCentreY() });
+    pressAt (panel, { track.getX() + 1.0f, track.getCentreY() });
     CHECK (key == "Cutoff");
     CHECK (std::abs (reported - edit.minimum) < edit.minimum * 1.0e-9);
 
-    pressAt (rack, { track.getRight(), track.getCentreY() });
+    pressAt (panel, { track.getRight() - 1.0f, track.getCentreY() });
     CHECK (std::abs (reported - edit.maximum) < edit.maximum * 1.0e-9);
 
     // Cutoff is logarithmic, so the middle of the track is the geometric mean and not the arithmetic one.
-    pressAt (rack, track.getCentre());
+    pressAt (panel, track.getCentre());
     INFO ("middle of the track: " << reported << ", geometric mean " << std::sqrt (edit.minimum * edit.maximum));
     CHECK (std::abs (reported - std::sqrt (edit.minimum * edit.maximum)) < reported * 0.03);
 
     // A choice snaps: there is nothing between two rates.
-    const auto rate = model::indexOfParam (ModuleId::filter, "Rate");
-    REQUIRE (rate >= 0);
-
-    const auto rateTrack = rack.sliderBounds (rate);
-    pressAt (rack, { rateTrack.getCentreX() + 3, rateTrack.getCentreY() });
+    const auto rateTrack = sliderOf (panel, "Rate");
+    REQUIRE (! rateTrack.isEmpty());
+    pressAt (panel, rateTrack.getCentre().translated (3.0f, 0.0f));
 
     CHECK (key == "Rate");
     CHECK (juce::exactlyEqual (reported, std::round (reported)));
@@ -284,32 +288,27 @@ TEST_CASE ("A click on a slider sets the value under the pointer", "[wiring]")
     CHECK (reported <= numRates - 1);
 }
 
-TEST_CASE ("The slider takes a click on its label row as well", "[wiring]")
+TEST_CASE ("A slider is as high as a finger, and the picture beside it is no slider", "[wiring]")
 {
-    // An 18 px control is a small target. The label row above it belongs to it too, and the head of the
-    // open module belongs to no slider.
     const auto generated = RecipeGenerator::generate (0x5EED1234u);
     const auto module = firstActive (generated);
     REQUIRE (module != ModuleId::glue);
 
-    RackView rack;
-    rack.setSize (684, 520);
-    rack.setChain (generated, generated, nullptr, 1.0);
-    rack.setOpenModule (module);
-    REQUIRE (rack.openItem() >= 0);
-
-    const auto track = rack.sliderBounds (0);
-    REQUIRE (! track.isEmpty());
+    MachineArt art;
+    ModulePanel panel (art);
+    openIn (panel, module, generated, generated, Overrides {});
 
     int presses = 0;
-    rack.onParamChanged = [&presses] (ModuleId, const juce::String&, double) { ++presses; };
+    panel.onParamChanged = [&presses] (ModuleId, const juce::String&, double) { ++presses; };
 
-    pressAt (rack, { track.getCentreX(), track.getY() - 10 });
-    CHECK (presses == 1);
+    const auto track = panel.fieldBounds (0).withTrimmedTop (19.0f);
+    CHECK (track.getHeight() >= 30.0f);
+    pressAt (panel, { track.getCentreX(), track.getY() + 1.0f });
+    pressAt (panel, { track.getCentreX(), track.getBottom() - 1.0f });
+    CHECK (presses == 2);
 
-    const auto head = rack.getItems()[static_cast<size_t> (rack.openItem())].bounds.withHeight (50);
-    pressAt (rack, { head.getX() + 400, head.getBottom() - 2 });
-    CHECK (presses == 1);
+    pressAt (panel, { panel.panelBounds().getX() + 120.0f, 250.0f });
+    CHECK (presses == 2);
 }
 
 TEST_CASE ("A slot setting reaches the slot, and the length follows the mode", "[wiring]")
@@ -370,8 +369,8 @@ TEST_CASE ("A hand-dragged order beats the ordering rules", "[wiring]")
 
     // A chain with Time in it and at least one module after it.
     Overrides stored;
-    overrides::add (stored, ModuleId::time);
-    overrides::add (stored, ModuleId::reverb);
+    overrides::add (stored, generated, ModuleId::time);
+    overrides::add (stored, generated, ModuleId::reverb);
 
     generated = RecipeGenerator::generate (generated.seed, overrides::locksFor (stored, generated));
 
@@ -422,10 +421,10 @@ TEST_CASE ("A hand-dragged order beats the ordering rules", "[wiring]")
     }
 }
 
-TEST_CASE ("A shuffle drops the dragged order and Unlock all takes it off", "[wiring]")
+TEST_CASE ("A shuffle drops the dragged order and Unlock all leaves it", "[wiring]")
 {
     // D-142, reversing D-116: a shuffle orders the unlocked modules anew; what should stay in place is
-    // locked, and a lock carries its own place. "Unlock all" lets the order go as before.
+    // locked, and a lock carries its own place. "Unlock all" changes nothing that is heard (D-145).
     const auto generated = RecipeGenerator::generate (0x5EED1234u);
 
     Overrides stored;
@@ -446,9 +445,9 @@ TEST_CASE ("A shuffle drops the dragged order and Unlock all takes it off", "[wi
     CHECK (overrides::afterShuffle (stored).order.empty());
 
     auto unlocked = stored;
-    overrides::unlockAll (unlocked);
+    overrides::unlockAll (unlocked, generated, generated);
 
-    CHECK (unlocked.order.empty());
+    CHECK (unlocked.order == stored.order);
 }
 
 TEST_CASE ("Locking Time stores its slots", "[wiring]")
@@ -464,7 +463,7 @@ TEST_CASE ("Locking Time stores its slots", "[wiring]")
     generated.slots[1] = { static_cast<std::uint8_t> (TimeMode::tapeStop), 5, 1, 1, 400, 800 };
 
     Overrides stored;
-    overrides::toggleLock (stored, generated, ModuleId::time);
+    overrides::toggleLock (stored, generated, generated, ModuleId::time);
 
     const auto& entry = stored.modules["time"];
 
@@ -531,10 +530,10 @@ TEST_CASE ("Moving a module to the right lands it where the pointer was", "[wiri
     CHECK (back.order[2] == info (chain[1]).id);
 }
 
-TEST_CASE ("The bypass key on the plate and in the open module are one state", "[wiring][bypass]")
+TEST_CASE ("The bypass key under the reel and in the open module are one state", "[wiring][bypass]")
 {
     // **The coupling that broke silently once** (D-124, D-125). Two keys show and set the same thing: the
-    // power key on the front plate and BYPASS in the open module. Both report through a callback and write
+    // power key under the reel and BYPASS in the open module. Both report through a callback and write
     // nothing themselves; both read `Overrides::bypassed`. The editor's two lambdas are the same one, which
     // calls `ShuffleFXProcessor::toggleBypass` and so `overrides::toggleBypass` - the call driven here.
     const auto generated = RecipeGenerator::generate (0x5EED1234u);
@@ -543,43 +542,46 @@ TEST_CASE ("The bypass key on the plate and in the open module are one state", "
 
     Overrides stored;
 
-    RackView rack;
-    rack.setSize (684, 520);
-    rack.setChain (generated, generated, &stored, 1.0);
+    MachineArt art;
+    SlotMachine machine (art);
+    machine.setChain (generated, generated, &stored, 1.0);
 
     auto presses = 0;
     ModuleId reported = ModuleId::glue;
-    rack.onToggleBypass = [&] (ModuleId m) { ++presses; reported = m; };
+    const auto toggle = [&] (ModuleId m) { ++presses; reported = m; };
+    machine.onToggleBypass = toggle;
 
-    const auto item = itemOf (rack, module);
-    REQUIRE (item >= 0);
+    auto reel = 0;
 
-    // The plate's key says what happened and changes nothing by itself.
-    pressAt (rack, rack.keyBounds (item, RackView::Key::bypass).getCentre());
+    while (reel < machine.getReelCount() && machine.getModule (reel) != module)
+        ++reel;
+
+    REQUIRE (reel < machine.getReelCount());
+
+    // The key says what happened and changes nothing by itself.
+    pressAt (machine, machine.boundsOf ({ SlotMachine::Part::bypass, reel }).getCentre());
     CHECK (presses == 1);
     CHECK (reported == module);
     CHECK (stored.modules.find (info (module).id) == stored.modules.end());
 
     // What the editor does with it.
     overrides::toggleBypass (stored, module);
-    rack.setChain (overrides::applyTo (generated, stored), generated, &stored, 1.0);
-
-    const auto& unit = rack.getUnits()[static_cast<size_t> (rack.getItems()[static_cast<size_t> (item)].unit)];
-    CHECK (unit.bypassed);
-    CHECK (model::statusOf (unit) == model::Status::muted);
+    const auto playing = overrides::applyTo (generated, stored);
+    machine.setChain (playing, generated, &stored, 1.0);
+    CHECK (machine.getUnits()[static_cast<size_t> (reel)].bypassed);
 
     // The open module shows the same state and its BYPASS key reports the same module.
-    rack.setOpenModule (module);
-    const auto open = rack.openItem();
-    REQUIRE (open >= 0);
+    ModulePanel panel (art);
+    panel.onToggleBypass = toggle;
+    openIn (panel, module, playing, generated, stored);
 
-    pressAt (rack, rack.keyBounds (open, RackView::Key::bypass).getCentre());
+    pressAt (panel, panel.keyBounds (ModulePanel::Key::bypass).getCentre());
     CHECK (presses == 2);
     CHECK (reported == module);
 
     overrides::toggleBypass (stored, module);
-    rack.setChain (overrides::applyTo (generated, stored), generated, &stored, 1.0);
-    CHECK (! rack.getUnits()[static_cast<size_t> (rack.getItems()[static_cast<size_t> (rack.openItem())].unit)].bypassed);
+    machine.setChain (overrides::applyTo (generated, stored), generated, &stored, 1.0);
+    CHECK (! machine.getUnits()[static_cast<size_t> (reel)].bypassed);
 }
 
 TEST_CASE ("Bypass is not a lock and not an override", "[wiring][bypass]")
@@ -594,7 +596,6 @@ TEST_CASE ("Bypass is not a lock and not an override", "[wiring][bypass]")
     overrides::toggleBypass (stored, module);
 
     CHECK (! overrides::isLocked (stored, module));
-    CHECK (! overrides::isImplicitLock (stored, module));
     CHECK (overrides::lockedCount (stored) == 0);
 
     // And the generator is told nothing about it.

@@ -3,6 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include "core/UndoHistory.h"
 #include "persist/StateChunk.h"
 
 using namespace shufflefx;
@@ -217,4 +218,26 @@ TEST_CASE ("Only deviations are written for module overrides", "[state]")
     CHECK (json.contains ("\"space\""));
     CHECK_FALSE (json.contains ("\"locked\""));
     CHECK_FALSE (json.contains ("\"params\""));
+}
+
+TEST_CASE ("INSTANT is saved with the project and is no undo step", "[state][machine]")
+{
+    auto state = makePopulatedState();
+    state.instantSpin = true;
+
+    ChainState loaded;
+    REQUIRE (persist::fromJson (persist::toJson (state), loaded) == ParseResult::ok);
+    CHECK (loaded.instantSpin);
+
+    // A project from before the switch.
+    auto old = juce::JSON::parse (persist::toJson (state));
+    old.getDynamicObject()->removeProperty ("instantSpin");
+    REQUIRE (persist::fromJson (juce::JSON::toString (old), loaded) == ParseResult::ok);
+    CHECK (! loaded.instantSpin);
+    CHECK (loaded == state);
+
+    UndoHistory history;
+    history.reset (loaded);
+    history.record (state);
+    CHECK (! history.canUndo());
 }

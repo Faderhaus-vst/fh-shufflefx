@@ -44,7 +44,7 @@ die Frage nicht „was kann man kodieren", sondern **„was ändert den Klang"**
 | Feld in `Overrides` | Klingt? | Im Delta |
 |---|---|---|
 | `params` (gesetzte Werte) | ja | **ja** |
-| `added` (manuell hinzugefügt) | ja — das Modul ist in der Kette | **ja** |
+| `added` (manuell hinzugefügt oder zurückgeholt) | ja — das Modul ist in der Kette | **ja**, gelesen aus der Kette (D-145) |
 | `removed` (manuell entfernt) | ja — das Modul fehlt | **ja** |
 | `rerollCount` | ja — andere Werte aus demselben Seed | **aufgelöst**, siehe unten (D-117) |
 | `order` (von Hand gezogen) | ja — Reihenfolge ist hörbar | **ja** |
@@ -76,7 +76,7 @@ ein Vielfaches von 5 Bit aufgefüllt.
 
 | Feld | Bits | Bedeutung |
 |---|---|---|
-| Formatversion | 3 | dieses Dokument ist Version 3 (D-135: Filter-Typ, Delay-Zeit und Modulations-Rate haben von Hand wählbare Optionen dazubekommen und werden über die längere Liste quantisiert). Version 2 (D-134: Raten 0..10) und Version 1 (Raten 0..7) werden weiter gelesen, jede über die Listen ihres Stands. Ein Delta mit unbekannter Version wird abgelehnt, nicht geraten |
+| Formatversion | 3 | dieses Dokument ist Version 4 (D-145: acht Walzen, siehe 3.1 bis 3.3). Version 3 (D-135: Filter-Typ, Delay-Zeit und Modulations-Rate haben von Hand wählbare Optionen dazubekommen und werden über die längere Liste quantisiert), Version 2 (D-134: Raten 0..10) und Version 1 (Raten 0..7) werden weiter gelesen, jede über die Listen ihres Stands. Ein Delta mit unbekannter Version wird abgelehnt, nicht geraten |
 | Sektionsmaske | 4 | welche der vier Sektionen folgen, in dieser Bitreihenfolge: `Struktur`, `Parameter`, `Slots`, `Reihenfolge` |
 | Prüfsumme | 5 | die niedrigsten 5 Bit von `fnv1a64` über alle vorhergehenden Bits als Bytes |
 
@@ -92,14 +92,18 @@ Parameter-Sektion.
 Ein Bit pro Modul in der Reihenfolge von `ModuleId`, **ohne Glue** — Glue ist immer in der Kette und kann
 weder hinzugefügt noch entfernt werden (CLAUDE.md, Modul-Grenzen). Bit 0 ist `time`, Bit 9 ist `reverb`.
 
+**Seit Format 4 aus der Kette gelesen** (D-145): eingetragen ist, was spielt, obwohl der reine Seed es nicht zieht, und was
+er zieht, ohne dass es spielt. So stehen auch gehaltene Walzen nach einem Spin im String. Alle Werte und die Reihenfolge
+sind gegen die Kette angegeben, die der Seed mit dieser Struktur ergibt.
+
 ### 3.2 Sektion „Parameter"
 
 ```
-[ 6 Bit Anzahl ][ Eintrag ] × Anzahl
+[ 8 Bit Anzahl ][ Eintrag ] × Anzahl      (bis Format 3: 6 Bit)
 Eintrag: [ 4 Bit moduleId ][ 4 Bit paramId ][ 12 Bit Wert ]
 ```
 
-Höchstens 63 Einträge. `moduleId` ist der `ModuleId`-Index, `paramId` der Index in der Parametertabelle
+Höchstens 255 Einträge; bis Format 3 waren es 63, und acht gehaltene Walzen haben rund 120. `moduleId` ist der `ModuleId`-Index, `paramId` der Index in der Parametertabelle
 des Moduls (höchstens 12, also passen 4 Bit).
 
 **Der Wert ist über den Editier-Bereich quantisiert, nicht über den Wurf-Bereich** (D-114). Der Slider im
@@ -124,7 +128,7 @@ Time hat keine Parametertabelle, sondern ein bis zwei Slots (D-15). Seine Overri
 und passen nicht in `paramId:4bit`.
 
 ```
-[ 2 Bit Anzahl ][ Eintrag ] × Anzahl
+[ 4 Bit Anzahl ][ Eintrag ] × Anzahl      (bis Format 3: 2 Bit)
 Eintrag: [ 1 Bit slot ][ 3 Bit feldId ][ 10 Bit Wert ]
 ```
 
@@ -136,6 +140,7 @@ Eintrag: [ 1 Bit slot ][ 3 Bit feldId ][ 10 Bit Wert ]
 | 3 | every | 0–2 |
 | 4 | speed | 0–1023 |
 | 5 | smooth | 0–1023 |
+| 6 | Anzahl der Slots, ab Format 4 | 1–2 |
 
 Die Werte sind roh, nicht umskaliert: sie sind bereits Indizes oder quantisierte Werte im Rezept.
 
@@ -145,14 +150,14 @@ Die Werte sind roh, nicht umskaliert: sie sind bereits Indizes oder quantisierte
 [ 4 Bit Länge ][ 4 Bit moduleId ] × Länge
 ```
 
-Die von Hand gezogene Reihenfolge, ohne Glue. Länge höchstens 10.
+Die von Hand gezogene Reihenfolge, ohne Glue. Länge höchstens 15.
 
 ### 3.5 Was das für typische Edits kostet
 
 | Edit | Bits | Zeichen |
 |---|---|---|
-| ein Regler bewegt | 3 + 4 + 6 + 20 + 5 = 38 | 8 |
-| drei Regler bewegt | 3 + 4 + 6 + 60 + 5 = 78 | 16 |
+| ein Regler bewegt | 3 + 4 + 8 + 20 + 5 = 40 | 8 |
+| drei Regler bewegt | 3 + 4 + 8 + 60 + 5 = 80 | 16 |
 | ein Modul entfernt | 3 + 4 + 20 + 5 = 32 | 7 |
 | ein Modul entfernt, ein Regler bewegt | 3 + 4 + 20 + 6 + 20 + 5 = 58 | 12 |
 | Reihenfolge gezogen (4 Module) | 3 + 4 + 4 + 16 + 5 = 32 | 7 |

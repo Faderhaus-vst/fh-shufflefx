@@ -19,3 +19,12 @@ Die Oberfläche zeigt drei Dinge: den Titel, den aktuellen Seed in großer Schri
 darunter die Kette des Rezepts. Module in Klammern stehen im Rezept, sind aber noch nicht gebaut. Sie ist
 bewusst schmucklos — Phase 4 ersetzt sie vollständig, und bis dahin wäre jede Optik hier weggeworfene
 Arbeit.
+
+**Seit D-145** entstehen die Bilder ohne Bildschirmaufnahme: das Ziel `ShuffleFX_screenshots` bedient den echten Editor
+und schreibt PNGs. Es shuffelt wirklich und schreibt damit in den Seed-Verlauf des Rechners, auf dem es läuft; also
+mit eigenem `HOME` starten.
+
+```bash
+cmake --build build-release --target ShuffleFX_screenshots
+HOME=/tmp/shothome build-release/ShuffleFX_screenshots /tmp/shots 1
+```

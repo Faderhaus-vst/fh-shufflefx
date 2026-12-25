@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(ShuffleFX VERSION 0.4.0 LANGUAGES C CXX)
+project(ShuffleFX VERSION 0.5.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -75,23 +75,22 @@ set(SHUFFLEFX_CORE_SOURCES
 set(SHUFFLEFX_DSP_SOURCES
     src/gui/Theme.h
     src/gui/Theme.cpp
-    src/gui/Layout.h
     src/gui/Paint.h
     src/gui/Paint.cpp
     src/gui/ModuleModel.h
     src/gui/ModuleModel.cpp
-    src/gui/HeaderBar.h
-    src/gui/HeaderBar.cpp
-    src/gui/MasterSection.h
-    src/gui/MasterSection.cpp
-    src/gui/RackView.h
-    src/gui/RackView.cpp
+    src/gui/ReelMotion.h
+    src/gui/ReelMotion.cpp
+    src/gui/MachineArt.h
+    src/gui/MachineArt.cpp
+    src/gui/SlotMachine.h
+    src/gui/SlotMachine.cpp
+    src/gui/ModulePanel.h
+    src/gui/ModulePanel.cpp
     src/gui/SeedMenu.h
     src/gui/SeedMenu.cpp
     src/gui/AddModuleMenu.h
     src/gui/AddModuleMenu.cpp
-    src/gui/FooterBar.h
-    src/gui/FooterBar.cpp
     src/i18n/PbI18n.h
     src/i18n/PbI18n.cpp
     src/i18n/Strings.cpp
@@ -140,6 +139,8 @@ set(SHUFFLEFX_DSP_SOURCES
     src/dsp/ShuffleEngine.h
     src/dsp/ShuffleEngine.cpp
     src/dsp/QualityCheck.h
+    src/dsp/NextShuffle.h
+    src/dsp/NextShuffle.cpp
     src/dsp/QualityCheck.cpp)
 
 set(SHUFFLEFX_SHARED_SOURCES ${SHUFFLEFX_CORE_SOURCES} ${SHUFFLEFX_DSP_SOURCES})
@@ -165,7 +166,7 @@ juce_add_binary_data(ShuffleFXFonts
     HEADER_NAME ShuffleFXFonts.h
     NAMESPACE   fonts
     SOURCES
-        assets/fonts/Archivo-Regular.ttf
+        assets/fonts/DSEG14Classic-Bold.ttf
         assets/fonts/BarlowCondensed-SemiBold.ttf
         assets/fonts/BarlowCondensed-Bold.ttf
         assets/fonts/BarlowCondensed-ExtraBold.ttf
@@ -173,6 +174,26 @@ juce_add_binary_data(ShuffleFXFonts
         assets/fonts/JetBrainsMono-Bold.ttf)
 
 set_target_properties(ShuffleFXFonts PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
+
+# The machine: rendered pictures of the cabinet, the lever, the keys and the symbols (D-145).
+juce_add_binary_data(ShuffleFXMachine
+    HEADER_NAME ShuffleFXMachine.h
+    NAMESPACE   machine
+    SOURCES
+        assets/machine/cabinet.jpg
+        assets/machine/reels1.jpg
+        assets/machine/reels2.jpg
+        assets/machine/reels3.jpg
+        assets/machine/reels4.jpg
+        assets/machine/reels5.jpg
+        assets/machine/reels6.jpg
+        assets/machine/reels7.jpg
+        assets/machine/lever.jpg
+        assets/machine/controls.png
+        assets/machine/symbols.png
+        assets/machine/bulb.png)
+
+set_target_properties(ShuffleFXMachine PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
 
 # ---------------------------------------------------------------------------------------------------------
 # Plugin: VST3 (primary) + Standalone (debugging)
@@ -183,6 +204,11 @@ set_target_properties(ShuffleFXFonts PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
 #   cmake -S . -B build-test -A x64 -DPB_TEST_BUILD=ON
 option(PB_TEST_BUILD "Test build: name with (test), own plugin id" OFF)
 
+# A second test build beside the first, to compare two states in the host: its own name and its own id.
+#   -DPB_TEST_VARIANT=Slot   ->   "FH ShuffleFX Slot (test)"
+set(PB_TEST_VARIANT "" CACHE STRING "Extra word in the name of a test build, with its own plugin id")
+
+set(shufflefx_plugin_code Shfx)
 set(shufflefx_product "FH ShuffleFX")
 set(shufflefx_plugin_name "FH ShuffleFX")
 set(shufflefx_manufacturer_code Mipe)
@@ -191,6 +217,12 @@ if(PB_TEST_BUILD)
     set(shufflefx_product "FH ShuffleFX (test)")
     set(shufflefx_plugin_name "FH ShuffleFX (test)")
     set(shufflefx_manufacturer_code Pbts)
+
+    if(PB_TEST_VARIANT)
+        set(shufflefx_product "FH ShuffleFX ${PB_TEST_VARIANT} (test)")
+        set(shufflefx_plugin_name "${shufflefx_product}")
+        set(shufflefx_plugin_code Shf2)
+    endif()
 endif()
 
 juce_add_plugin(ShuffleFX
@@ -198,7 +230,7 @@ juce_add_plugin(ShuffleFX
     PLUGIN_NAME                 "${shufflefx_plugin_name}"
     COMPANY_NAME                "Faderhaus"
     PLUGIN_MANUFACTURER_CODE    ${shufflefx_manufacturer_code}
-    PLUGIN_CODE                 Shfx
+    PLUGIN_CODE                 ${shufflefx_plugin_code}
     FORMATS                     VST3 Standalone
     IS_SYNTH                    FALSE
     NEEDS_MIDI_INPUT            FALSE
@@ -206,6 +238,7 @@ juce_add_plugin(ShuffleFX
     IS_MIDI_EFFECT              FALSE
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
     COPY_PLUGIN_AFTER_BUILD     FALSE
+    ICON_BIG                    "${CMAKE_CURRENT_SOURCE_DIR}/assets/logo.svg"
     VST3_CATEGORIES             Fx)
 
 target_sources(ShuffleFX PRIVATE
@@ -223,6 +256,7 @@ target_compile_definitions(ShuffleFX PUBLIC ${SHUFFLEFX_COMMON_DEFINITIONS})
 target_link_libraries(ShuffleFX
     PRIVATE
         ShuffleFXFonts
+        ShuffleFXMachine
         juce::juce_audio_utils
         juce::juce_dsp
     PUBLIC
@@ -243,7 +277,9 @@ target_sources(ShuffleFX_tests PRIVATE
     tests/ClockTests.cpp
     tests/ColourTests.cpp
     tests/ChainHoldTests.cpp
+    tests/ReelCountTests.cpp
     tests/ShuffleQualityTests.cpp
+    tests/NextShuffleTests.cpp
     tests/DistributionTests.cpp
     tests/EncodingTests.cpp
     tests/ModuleChainTests.cpp
@@ -254,7 +290,7 @@ target_sources(ShuffleFX_tests PRIVATE
     tests/OrderLockTests.cpp
     tests/OverrideRulesTests.cpp
     tests/OverrideWiringTests.cpp
-    tests/RackGuiTests.cpp
+    tests/MachineGuiTests.cpp
     tests/LockAndAddTests.cpp
     tests/LanguageTests.cpp
     tests/AddedModuleTests.cpp
@@ -299,6 +335,7 @@ target_compile_definitions(ShuffleFX_tests PRIVATE
 target_link_libraries(ShuffleFX_tests
     PRIVATE
         ShuffleFXFonts
+        ShuffleFXMachine
         Catch2::Catch2WithMain
         juce::juce_audio_formats
         juce::juce_audio_processors
@@ -406,3 +443,37 @@ target_link_libraries(ShuffleFX_i18n
 shufflefx_source_encoding(ShuffleFX_i18n)
 
 add_test(NAME translations COMMAND ShuffleFX_i18n)
+
+# ---------------------------------------------------------------------------------------------------------
+# Pictures of the editor (docs/screenshots). Links the plugin's own code, so what it shows is the plugin. Not
+# part of `all`. Its seed history and favourites are files of its own, not those of the machine it runs on.
+# ---------------------------------------------------------------------------------------------------------
+add_executable(ShuffleFX_screenshots EXCLUDE_FROM_ALL tools/screenshots.cpp)
+
+target_include_directories(ShuffleFX_screenshots PRIVATE src $<TARGET_PROPERTY:ShuffleFX,INCLUDE_DIRECTORIES>)
+
+target_compile_definitions(ShuffleFX_screenshots PRIVATE $<TARGET_PROPERTY:ShuffleFX,COMPILE_DEFINITIONS>)
+
+target_compile_features(ShuffleFX_screenshots PRIVATE cxx_std_20)
+
+target_link_libraries(ShuffleFX_screenshots PRIVATE ShuffleFX)
+
+shufflefx_source_encoding(ShuffleFX_screenshots)
+
+# ---------------------------------------------------------------------------------------------------------
+# Tests of the processor and the editor themselves. They need the plugin build, which the test executable above
+# does not have. Same rule: files of their own, never the user's.
+# ---------------------------------------------------------------------------------------------------------
+add_executable(ShuffleFX_plugin_tests tests/plugin/ShuffleTests.cpp)
+
+target_include_directories(ShuffleFX_plugin_tests PRIVATE src $<TARGET_PROPERTY:ShuffleFX,INCLUDE_DIRECTORIES>)
+
+target_compile_definitions(ShuffleFX_plugin_tests PRIVATE $<TARGET_PROPERTY:ShuffleFX,COMPILE_DEFINITIONS>)
+
+target_compile_features(ShuffleFX_plugin_tests PRIVATE cxx_std_20)
+
+target_link_libraries(ShuffleFX_plugin_tests PRIVATE ShuffleFX Catch2::Catch2)
+
+shufflefx_source_encoding(ShuffleFX_plugin_tests)
+
+catch_discover_tests(ShuffleFX_plugin_tests)

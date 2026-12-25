@@ -413,8 +413,7 @@ TEST_CASE ("The engine says whether a shuffle is being held", "[tail]")
 {
     // D-100 and its addendum: the held shuffle lasts up to 300 ms, and a press that does nothing and says
     // nothing reads as a stuck button. Whether the button *shows* it is decided in the listening test; the
-    // state is carried either way, and this is the check that it really is - `HeaderBar::setShufflePending`
-    // existed and was drawn for a whole phase with nothing calling it.
+    // state is carried either way, and this is the check that it really is.
     constexpr double sampleRate = 48000.0;
     constexpr int blockSize = 64;
 

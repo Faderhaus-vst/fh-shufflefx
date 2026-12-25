@@ -56,9 +56,8 @@ RecipeGenerator::Locks locksFor (const Overrides& stored, const Recipe& previous
         if (entry == nullptr)
             continue;
 
-        // Adding and removing are implicit locks (DESIGN.md 10.2): the user said where this module
-        // belongs, and a shuffle does not get to disagree.
-        locks.locked[i] = entry->locked || entry->added;
+        // A released hold is still in this result exactly as it was held; the shuffle is what drops it.
+        locks.locked[i] = entry->locked || entry->released;
         locks.added[i] = entry->added;
         locks.removed[i] = entry->removed;
 
@@ -78,80 +77,32 @@ Overrides afterShuffle (const Overrides& stored)
     // What the user wants to keep where it is, they lock - and a lock carries its own place, which a drag
     // writes (D-137), so a locked module stays exactly where it was dragged to.
 
+    //
+    // **Only a held reel survives a spin** (D-145), with its values and its place. A removal ends with it
+    // (D-142), and so does a module put in by hand: its reel stays on the machine and is rolled like the
+    // others. Bypass is project state and is cleared (DESIGN.md 10.2, D-29.4), and values set by hand on a
+    // reel that was not held go with it - keeping them would be a shuffle of everything except the part
+    // the user had touched.
     for (const auto& [id, entry] : stored.modules)
-    {
-        ModuleOverride kept;
-        kept.locked = entry.locked;
-        kept.added = entry.added;
-
-        // **Removing holds for this result only** (D-142). The next shuffle may draw the module again; a
-        // removal is "not here, not now", not a ban. Within the same seed it still holds - re-rolling,
-        // locking or editing another module does not bring it back.
-        kept.removed = false;
-
-        // Bypass is project state, not an override, and the shuffle clears it (DESIGN.md 10.2, D-29.4).
-        kept.bypassed = false;
-
-        // Edited values survive only under a lock. Without one the module is rolled again, and keeping the
-        // old values would leave a shuffle that shuffled everything except the part the user had touched -
-        // which is the opposite of what the button says.
-        if (entry.locked || entry.added)
+        if (entry.locked && ! entry.removed)
         {
+            auto& kept = result.modules[id];
+            kept.locked = true;
             kept.params = entry.params;
             kept.place = entry.place;
         }
 
-        if (kept != ModuleOverride {})
-            result.modules[id] = kept;
-    }
-
     return result;
 }
 
-Overrides forShuffle (const Overrides& stored, const Recipe& effective)
+Overrides forSeedLoad (const Overrides& stored, const Overrides& loaded)
 {
-    auto held = stored;
-
-    // An added module shows the automatic lock, so it holds its sound like any lock. Its values come from a
-    // sub-seed, and the sub-seed changes with the seed - without this, the module stayed and its content
-    // was rolled again (listening test, D-134).
-    for (auto& [id, entry] : held.modules)
-    {
-        if (! entry.added || entry.locked || entry.removed)
-            continue;
-
-        for (int m = 0; m < numModules; ++m)
-            // Not `isActive`: a bypassed module is inactive in the effective recipe and still carries its
-            // values there. An added module is always drawn, so its values are real.
-            if (id == info (static_cast<ModuleId> (m)).id)
-            {
-                const auto kept = entry.params;
-                captureValues (held, effective, static_cast<ModuleId> (m));
-
-                // What the user set by hand wins over the captured value, which is the same number anyway.
-                for (const auto& [name, value] : kept)
-                    held.modules[id].params[name] = value;
-            }
-    }
-
-    return afterShuffle (held);
-}
-
-Overrides forSeedLoad (const Overrides& stored, const Recipe& effective, const Overrides& loaded)
-{
-    // The same hold a shuffle gives: locks keep their values (an added module's are written first),
-    // unlocked edits and bypass go. A seed string carries no locks (D-117), so a lock is only kept by not
-    // letting the pasted string overwrite it.
-    const auto held = forShuffle (stored, effective);
-
+    // The same hold a shuffle gives: locks keep their values, unlocked edits and bypass go. A seed string
+    // carries no locks (D-117), so a lock is only kept by not letting the pasted string overwrite it.
     auto result = loaded;
 
-    if (result.order.empty())
-        result.order = held.order;
-
-    for (const auto& [id, entry] : held.modules)
-        if (entry.locked || entry.added)
-            result.modules[id] = entry;
+    for (const auto& [id, entry] : afterShuffle (stored).modules)
+        result.modules[id] = entry;
 
     return result;
 }
@@ -161,7 +112,7 @@ bool lockWasHonoured (const Overrides& stored, const Recipe& previous, const Rec
 {
     const auto* entry = find (stored, module);
 
-    if (entry == nullptr || ! (entry->locked || entry->added))
+    if (entry == nullptr || ! entry->locked)
         return true;      // nothing was asked for, so nothing was denied
 
     // Glue is the documented exception: it is the last link and a lock on its position is ignored, which
@@ -179,6 +130,7 @@ void remove (Overrides& stored, ModuleId module)
 
     entry.removed = true;
     entry.added = false;
+    entry.released = false;
     entry.locked = false;   // a removed module holds nothing; the removal itself ends with the next shuffle
     entry.place = -1;
 
@@ -187,36 +139,117 @@ void remove (Overrides& stored, ModuleId module)
     entry.params.clear();
 }
 
-void add (Overrides& stored, ModuleId module)
+void add (Overrides& stored, const Recipe& current, ModuleId module)
 {
     auto& entry = stored.modules[info (module).id];
 
+    // Everything else about it starts fresh. No values are stored: they come from the sub-seed every time,
+    // which is what makes adding the same module twice give the same result (DESIGN.md 10.5).
+    entry = {};
     entry.added = true;
-    entry.removed = false;
-    entry.place = -1;      // taken from where the generator puts it, by `holdLocks`
 
-    // No values are stored: they come from the sub-seed every time, which is what makes adding the same
-    // module twice give the same result (DESIGN.md 10.5).
-    entry.params.clear();
+    // The new reel stands at the right end, before Glue, and nothing else moves (D-145). That is a place
+    // chosen by hand, so it is written down as one. A module taken out keeps its place in the list.
+    if (stored.order.empty())
+        for (int i = 0; i < current.orderLength; ++i)
+            if (static_cast<ModuleId> (current.order[i]) != ModuleId::glue)
+                stored.order.push_back (info (static_cast<ModuleId> (current.order[i])).id);
+
+    const auto id = juce::String (info (module).id);
+    stored.order.erase (std::remove (stored.order.begin(), stored.order.end(), id), stored.order.end());
+    stored.order.push_back (id);
 }
 
-void toggleLock (Overrides& stored, const Recipe& current, ModuleId module)
+void restore (Overrides& stored, std::uint32_t seed, const Recipe& current, ModuleId module)
+{
+    const auto found = stored.modules.find (juce::String (info (module).id));
+
+    if (found == stored.modules.end() || ! found->second.removed)
+        return;
+
+    found->second.removed = false;
+
+    if (! RecipeGenerator::generate (seed, locksFor (stored, current)).isActive (module))
+        found->second.added = true;
+    else if (found->second == ModuleOverride {})
+        stored.modules.erase (found);   // nothing is left that differs from the seed
+}
+
+namespace
+{
+
+/** Lets go of one hold without changing what is heard (D-145). When the seed alone plays the module the
+    same way, nothing is left behind; otherwise it stays as `released` until the next shuffle. */
+void release (Overrides& stored, const Recipe& rolled, const Recipe& effective, ModuleId module)
+{
+    const auto id = juce::String (info (module).id);
+    const auto plays = [&] (const Overrides& candidate)
+    {
+        auto recipe = RecipeGenerator::generate (rolled.seed, locksFor (candidate, rolled));
+        recipe.generatorVersion = rolled.generatorVersion;
+        applyOrder (recipe, candidate);
+        return applyTo (recipe, candidate);
+    };
+
+    auto without = stored;
+    auto& bare = without.modules[id];
+    bare.locked = bare.released = false;
+    bare.place = -1;
+    bare.params.clear();
+
+    const auto now = plays (without);
+    auto same = now.orderLength == effective.orderLength && now.slotCount == effective.slotCount;
+
+    for (int i = 0; same && i < now.orderLength; ++i)
+        same = now.order[i] == effective.order[i];
+
+    for (int m = 0; same && m < numModules; ++m)
+    {
+        const auto each = static_cast<ModuleId> (m);
+
+        for (int p = 0; same && p < paramTable (each).count; ++p)
+            same = juce::exactlyEqual (paramValue (now, each, p), paramValue (effective, each, p))
+                && now.param (each, p) == effective.param (each, p);
+    }
+
+    for (int i = 0; same && i < now.slotCount; ++i)
+        same = now.slots[i] == effective.slots[i];
+
+    if (same)
+    {
+        if (bare == ModuleOverride {})
+            without.modules.erase (id);
+
+        stored = without;
+        return;
+    }
+
+    auto& entry = stored.modules[id];
+    entry.locked = false;
+    entry.released = true;
+}
+
+} // namespace
+
+void toggleLock (Overrides& stored, const Recipe& rolled, const Recipe& effective, ModuleId module)
 {
     auto& entry = stored.modules[info (module).id];
 
     if (entry.locked)
     {
-        entry.locked = false;
-        entry.params.clear();
-        entry.place = -1;
+        release (stored, rolled, effective, module);
         return;
     }
 
     entry.locked = true;
-    entry.place = -1;      // taken from the rolled chain by `holdLocks`: `current` leaves bypassed modules out
+
+    if (! entry.released)
+        entry.place = -1;      // taken from the rolled chain by `holdLocks`
+
+    entry.released = false;
 
     // The values, so the padlock holds the sound and not only the name (DESIGN.md 10.2).
-    captureValues (stored, current, module);
+    captureValues (stored, effective, module);
 }
 
 void captureValues (Overrides& stored, const Recipe& current, ModuleId module)
@@ -267,11 +300,10 @@ bool holdLocks (Overrides& stored, const Recipe& rolled, const Recipe& effective
 
         // `rolled`, not `effective`: a bypassed module is inactive in the effective recipe and still has
         // its values there.
-        if (! (found->second.locked || found->second.added) || found->second.removed
-            || ! rolled.isActive (module))
+        if (! found->second.locked || found->second.removed || ! rolled.isActive (module))
             continue;
 
-        // And the place, for a lock that has none yet - a module just added, or one locked while bypassed.
+        // And the place, for a lock that has none yet - one locked while bypassed.
         if (found->second.place < 0 && module != ModuleId::glue)
         {
             found->second.place = placeOf (rolled, module);
@@ -295,16 +327,8 @@ bool holdLocks (Overrides& stored, const Recipe& rolled, const Recipe& effective
 bool isLocked (const Overrides& stored, ModuleId module)
 {
     const auto* entry = find (stored, module);
-    return entry != nullptr && (entry->locked || entry->added || entry->removed);
+    return entry != nullptr && entry->locked;
 }
-
-bool isImplicitLock (const Overrides& stored, ModuleId module)
-{
-    const auto* entry = find (stored, module);
-    return entry != nullptr && ! entry->locked && (entry->added || entry->removed);
-}
-
-
 
 // --- the four things the panel does --------------------------------------------------------------------
 
@@ -389,7 +413,7 @@ void reorder (Overrides& stored, const Recipe& current, ModuleId module, int toI
     {
         const auto held = stored.modules.find (juce::String (info (chain[i]).id));
 
-        if (held != stored.modules.end() && (held->second.locked || held->second.added) && ! held->second.removed)
+        if (held != stored.modules.end() && (held->second.locked || held->second.released))
             held->second.place = static_cast<int> (i);
     }
 }
@@ -419,7 +443,7 @@ void pinLocks (Recipe& recipe, const Overrides& stored)
 
         const auto* entry = find (stored, module);
 
-        if (entry != nullptr && (entry->locked || entry->added) && ! entry->removed && entry->place >= 0)
+        if (entry != nullptr && (entry->locked || entry->released) && ! entry->removed && entry->place >= 0)
             held.push_back ({ entry->place, recipe.order[i] });
         else
             chain.push_back (recipe.order[i]);
@@ -491,19 +515,13 @@ void applyOrder (Recipe& recipe, const Overrides& stored)
     pinLocks (recipe, stored);
 }
 
-void unlockAll (Overrides& stored)
+void unlockAll (Overrides& stored, const Recipe& rolled, const Recipe& effective)
 {
-    stored.order.clear();
-
-    for (auto& [id, entry] : stored.modules)
-    {
-        juce::ignoreUnused (id);
-
-        entry.locked = false;
-        entry.added = false;
-        entry.removed = false;
-        entry.place = -1;
-    }
+    // Only the holds, one after the other. What is in the chain, in which order and with which values is
+    // what the user hears now, and the button says nothing about that (D-145).
+    for (int m = 0; m < numModules; ++m)
+        if (isLocked (stored, static_cast<ModuleId> (m)))
+            release (stored, rolled, effective, static_cast<ModuleId> (m));
 }
 
 int lockedCount (const Overrides& stored)
@@ -514,7 +532,7 @@ int lockedCount (const Overrides& stored)
     {
         juce::ignoreUnused (id);
 
-        if (entry.locked || entry.added || entry.removed)
+        if (entry.locked)
             ++count;
     }
 

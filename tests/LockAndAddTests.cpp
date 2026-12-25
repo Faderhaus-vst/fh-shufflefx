@@ -50,7 +50,7 @@ struct Chain
     void shuffle()
     {
         seed = seed::nextForShuffle (seed);
-        stored = overrides::forShuffle (stored, effective);
+        stored = overrides::afterShuffle (stored);
         refresh();
     }
 
@@ -65,7 +65,7 @@ struct Chain
             return false;
 
         seed = parsed.seedValue;
-        stored = overrides::forSeedLoad (stored, effective, parsed.overrides);
+        stored = overrides::forSeedLoad (stored, parsed.overrides);
         refresh();
         return true;
     }
@@ -157,7 +157,7 @@ TEST_CASE ("A locked module keeps its values through a shuffle", "[locks][shuffl
                 continue;
 
             Chain chain = start;
-            overrides::toggleLock (chain.stored, chain.effective, module);
+            overrides::toggleLock (chain.stored, chain.rolled, chain.effective, module);
             chain.refresh();
 
             const auto before = soundOf (chain.effective, module);
@@ -178,10 +178,10 @@ TEST_CASE ("A locked module keeps its values through a shuffle", "[locks][shuffl
     CHECK (checked > 100);
 }
 
-TEST_CASE ("A module added by hand keeps its values through a shuffle", "[locks][added][shuffle]")
+TEST_CASE ("A module added by hand is a reel like any other: the next shuffle rolls it", "[locks][added][shuffle]")
 {
-    // An added module carries the automatic lock (AUTO-LOCK in the rack), so it holds its sound as well.
-    auto checked = 0;
+    // D-145: adding is no lock. The module keeps its place on the machine (the count stands), not its sound.
+    auto checked = 0, gone = 0;
 
     for (std::uint32_t value = 1; value < 200; value += 3)
     {
@@ -196,25 +196,22 @@ TEST_CASE ("A module added by hand keeps its values through a shuffle", "[locks]
         if (added == ModuleId::glue)
             continue;
 
-        overrides::add (chain.stored, added);
+        overrides::add (chain.stored, chain.rolled, added);
         chain.refresh();
         REQUIRE (chain.effective.isActive (added));
+        CHECK (overrides::lockedCount (chain.stored) == 0);
 
-        const auto before = soundOf (chain.effective, added);
+        chain.shuffle();
 
-        for (int round = 0; round < 3; ++round)
-        {
-            chain.shuffle();
-
-            INFO ("seed " << value << ", module " << info (added).displayName << ", round " << round);
-            REQUIRE (chain.effective.isActive (added));
-            CHECK (soundOf (chain.effective, added) == before);
-        }
-
+        INFO ("seed " << value << ", module " << info (added).displayName);
+        CHECK (chain.stored == Overrides {});
+        CHECK (chain.effective == RecipeGenerator::generate (chain.seed));
+        gone += chain.effective.isActive (added) ? 0 : 1;
         ++checked;
     }
 
     CHECK (checked > 30);
+    CHECK (gone > 5);
 }
 
 TEST_CASE ("Adding a module takes nothing out and changes nothing else", "[added]")
@@ -235,7 +232,7 @@ TEST_CASE ("Adding a module takes nothing out and changes nothing else", "[added
                 continue;
 
             Chain chain = start;
-            overrides::add (chain.stored, module);
+            overrides::add (chain.stored, chain.rolled, module);
             chain.refresh();
 
             INFO ("seed " << value << ", adding " << info (module).displayName);
@@ -277,7 +274,7 @@ TEST_CASE ("Locking a module changes nothing in the chain", "[locks]")
                 continue;
 
             Chain chain = start;
-            overrides::toggleLock (chain.stored, chain.effective, module);
+            overrides::toggleLock (chain.stored, chain.rolled, chain.effective, module);
             chain.refresh();
 
             INFO ("seed " << value << ", locking " << info (module).displayName);
@@ -330,10 +327,10 @@ TEST_CASE ("A preset plays the same chain in a fresh instance", "[preset]")
         }
 
         REQUIRE (first != ModuleId::glue);
-        overrides::toggleLock (source.stored, source.effective, first);
+        overrides::toggleLock (source.stored, source.rolled, source.effective, first);
 
         if (missing != ModuleId::glue)
-            overrides::add (source.stored, missing);
+            overrides::add (source.stored, source.rolled, missing);
 
         source.refresh();
         source.shuffle();
@@ -464,9 +461,11 @@ TEST_CASE ("A lock holds the whole module, whatever moves the seed", "[locks][mo
 
             if (! start.effective.isActive (module))
             {
-                // Added by hand, then every mode in turn and a shuffle in each.
+                // Added by hand and put on hold (adding alone is no lock, D-145), then every mode in turn and a shuffle in each.
                 Chain chain = start;
-                overrides::add (chain.stored, module);
+                overrides::add (chain.stored, chain.rolled, module);
+                chain.refresh();
+                overrides::toggleLock (chain.stored, chain.rolled, chain.effective, module);
                 chain.refresh();
 
                 const auto before = soundOf (chain.effective, module);
@@ -487,7 +486,7 @@ TEST_CASE ("A lock holds the whole module, whatever moves the seed", "[locks][mo
 
             // Locked, then reset: the lock holds what plays after the reset.
             Chain chain = start;
-            overrides::toggleLock (chain.stored, chain.effective, module);
+            overrides::toggleLock (chain.stored, chain.rolled, chain.effective, module);
             chain.refresh();
             overrides::reset (chain.stored, module);
             chain.refresh();
@@ -664,7 +663,7 @@ TEST_CASE ("A locked module stays on its place in the chain", "[locks][order]")
                     chain.refresh();
                 }
 
-                overrides::toggleLock (chain.stored, chain.effective, module);
+                overrides::toggleLock (chain.stored, chain.rolled, chain.effective, module);
                 chain.refresh();
 
                 const auto held = placeIn (chain.rolled, module);
@@ -714,7 +713,7 @@ TEST_CASE ("The rack shows what a locked module plays, not what the seed rolled"
                 continue;
 
             Chain chain = start;
-            overrides::toggleLock (chain.stored, chain.effective, module);
+            overrides::toggleLock (chain.stored, chain.rolled, chain.effective, module);
             chain.refresh();
 
             const auto unitOf = [&chain, module]
@@ -751,7 +750,7 @@ TEST_CASE ("Loading a seed leaves what is locked alone", "[locks][seed]")
 {
     // D-135 named it open: a seed string carries no lock (D-117), and loading one replaced every override,
     // so a locked module lost its values and its padlock. A seed respects what the user holds, exactly as a
-    // shuffle does (D-140): locked, added and removed modules keep what they have, the rest is the seed's.
+    // shuffle does (D-140): locked modules keep what they have, the rest is the seed's.
     auto locked = 0, added = 0, removed = 0;
 
     for (std::uint32_t value = 1; value < 200; value += 3)
@@ -768,13 +767,15 @@ TEST_CASE ("Loading a seed leaves what is locked alone", "[locks][seed]")
 
             if (start.effective.isActive (module))
             {
-                overrides::toggleLock (chain.stored, chain.effective, module);
+                overrides::toggleLock (chain.stored, chain.rolled, chain.effective, module);
                 chain.refresh();
                 ++locked;
             }
             else
             {
-                overrides::add (chain.stored, module);
+                overrides::add (chain.stored, chain.rolled, module);
+                chain.refresh();
+                overrides::toggleLock (chain.stored, chain.rolled, chain.effective, module);
                 chain.refresh();
                 ++added;
             }
@@ -888,7 +889,7 @@ TEST_CASE ("A favourite brings its locks back", "[locks][favorites]")
         const auto module = static_cast<ModuleId> (saved.effective.order[0]);
         REQUIRE (module != ModuleId::glue);
 
-        overrides::toggleLock (saved.stored, saved.effective, module);
+        overrides::toggleLock (saved.stored, saved.rolled, saved.effective, module);
         saved.refresh();
         saved.shuffle();
         saved.shuffle();
@@ -909,7 +910,6 @@ TEST_CASE ("A favourite brings its locks back", "[locks][favorites]")
         INFO ("seed " << value << ", module " << info (module).displayName);
         CHECK (elsewhere.seed == saved.seed);
         CHECK (overrides::isLocked (elsewhere.stored, module));
-        CHECK (! overrides::isImplicitLock (elsewhere.stored, module));
 
         for (int i = 0; i < numModules; ++i)
         {

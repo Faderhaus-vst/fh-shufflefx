@@ -64,7 +64,7 @@ struct Session
 
     void shuffle()
     {
-        const auto kept = overrides::forShuffle (state.overrides, effective);
+        const auto kept = overrides::afterShuffle (state.overrides);
         seedValue = quality::pickShuffle (seedValue, history, kept, recipe, checker);
 
         state.seed = seed::toString (seedValue);
@@ -74,7 +74,9 @@ struct Session
     }
 
     void remove (ModuleId m)    { overrides::remove (state.overrides, m); refresh(); record(); }
-    void lock (ModuleId m)      { overrides::toggleLock (state.overrides, recipe, m); refresh(); record(); }
+    void add (ModuleId m)       { overrides::add (state.overrides, recipe, m); refresh(); record(); }
+    void restore (ModuleId m)   { overrides::restore (state.overrides, seedValue, recipe, m); refresh(); record(); }
+    void lock (ModuleId m)      { overrides::toggleLock (state.overrides, recipe, effective, m); refresh(); record(); }
     void move (ModuleId m, int to) { overrides::reorder (state.overrides, recipe, m, to); refresh(); record(); }
     void set (ModuleId m, const char* name, double value)
     {
@@ -184,6 +186,75 @@ TEST_CASE ("A removed module stays out for this seed and may come back on the ne
 
         CHECK (cameBack);
     }
+}
+
+TEST_CASE ("Removing leaves the slot empty and restoring gives the same chain back, unlocked", "[hold][restore]")
+{
+    for (std::uint32_t k = 0; k < 200; ++k)
+    {
+        Session session (0x5EED0000u + k * 7919u);
+        const auto before = session.effective;
+
+        for (int m = 0; m < numEffectModules; ++m)
+        {
+            const auto module = static_cast<ModuleId> (m);
+
+            if (! before.isActive (module))
+                continue;
+
+            INFO ("seed " << session.seedValue << ", module " << info (module).id);
+            session.remove (module);
+
+            // Nothing takes its place, and nobody else leaves.
+            for (int other = 0; other < numEffectModules; ++other)
+                CHECK (session.effective.isActive (static_cast<ModuleId> (other))
+                       == (other != m && before.isActive (static_cast<ModuleId> (other))));
+
+            CHECK (session.effective.orderLength == before.orderLength - 1);
+
+            session.restore (module);
+            CHECK (session.effective == before);
+            CHECK_FALSE (overrides::isLocked (session.state.overrides, module));
+            CHECK (session.state.overrides == Overrides {});
+        }
+    }
+}
+
+TEST_CASE ("A module restored next to an added one is there, unlocked, and the next shuffle may drop it", "[hold][restore]")
+{
+    Session session (seedWith (ModuleId::reverb, 3));
+    ModuleId added = ModuleId::glue;
+
+    for (int m = 0; m < numEffectModules && added == ModuleId::glue; ++m)
+        if (! session.effective.isActive (static_cast<ModuleId> (m)))
+            added = static_cast<ModuleId> (m);
+
+    REQUIRE (added != ModuleId::glue);
+
+    session.remove (ModuleId::reverb);
+    session.add (added);
+    session.restore (ModuleId::reverb);
+
+    CHECK (session.effective.isActive (ModuleId::reverb));
+    CHECK (session.effective.isActive (added));
+    CHECK_FALSE (overrides::isLocked (session.state.overrides, ModuleId::reverb));
+    CHECK_FALSE (overrides::isLocked (session.state.overrides, added));
+
+    // The added one is not in the seed: restoring has to bring it back by itself, and still without a lock.
+    session.remove (added);
+    CHECK_FALSE (session.effective.isActive (added));
+    session.restore (added);
+    CHECK (session.effective.isActive (added));
+    CHECK_FALSE (overrides::isLocked (session.state.overrides, added));
+    CHECK (overrides::lockedCount (session.state.overrides) == 0);
+
+    // The project state carries it.
+    ChainState loaded;
+    REQUIRE (persist::fromJson (persist::toJson (session.state), loaded) == persist::ParseResult::ok);
+    CHECK (loaded == session.state);
+
+    // Not a lock: the shuffle holds nothing.
+    CHECK (overrides::afterShuffle (session.state.overrides) == Overrides {});
 }
 
 TEST_CASE ("A locked module keeps the user's place and values through shuffles", "[hold]")

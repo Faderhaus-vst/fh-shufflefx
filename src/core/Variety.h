@@ -25,6 +25,8 @@ struct Fingerprint
 {
     std::array<std::uint16_t, 24> tokens {};
     int count = 0;
+
+    bool operator== (const Fingerprint&) const = default;
 };
 
 Fingerprint of (const Recipe& recipe) noexcept;
@@ -51,6 +53,8 @@ public:
     double nearest (const Fingerprint& f) const noexcept;
 
     int getSize() const noexcept { return size; }
+
+    bool operator== (const History&) const = default;
 
 private:
     std::array<Fingerprint, historyLength> entries {};

@@ -6,8 +6,8 @@ every comparison with the design into a comparison of two unknowns.
 | File | Used for | Source | Licence |
 |---|---|---|---|
 | `BarlowCondensed-SemiBold.ttf`, `-Bold.ttf`, `-ExtraBold.ttf` | names, labels, keys (`theme::condensedFont`) | [google/fonts](https://github.com/google/fonts), `ofl/barlowcondensed` | OFL 1.1, `BarlowCondensed-OFL.txt` |
-| `JetBrainsMono-Regular.ttf`, `JetBrainsMono-Bold.ttf` | seed, values, tags, footer (`theme::monoFont`) | [JetBrains/JetBrainsMono](https://github.com/JetBrains/JetBrainsMono) | OFL 1.1, `JetBrainsMono-OFL.txt` |
-| `Archivo-Regular.ttf` | short descriptions in the add menu (`theme::sansFont`) | [Omnibus-Type/Archivo](https://github.com/Omnibus-Type/Archivo), `fonts/ttf` | OFL 1.1, `Archivo-OFL.txt` |
+| `JetBrainsMono-Regular.ttf`, `JetBrainsMono-Bold.ttf` | seed, values (`theme::monoFont`) | [JetBrains/JetBrainsMono](https://github.com/JetBrains/JetBrainsMono) | OFL 1.1, `JetBrainsMono-OFL.txt` |
+| `DSEG14Classic-Bold.ttf` | the counters in the header (`theme::digitFont`) | [keshikan/DSEG](https://github.com/keshikan/DSEG) | OFL 1.1, `DSEG-LICENSE.txt` |
 
 **Static instances, not variable fonts.** Pulling a named instance out of a variable font is not something JUCE
 does reliably; every file here says exactly which weight it is.

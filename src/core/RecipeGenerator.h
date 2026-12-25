@@ -19,24 +19,29 @@ public:
     struct Locks
     {
         bool locked[numModules] = {};    ///< keeps settings and chain position
-        bool removed[numModules] = {};   ///< kept out, implicitly locked
-        bool added[numModules] = {};     ///< kept in, implicitly locked
+        bool removed[numModules] = {};   ///< taken out for this result
+        bool added[numModules] = {};     ///< put in by hand for this result: joins after the seed's own chain
         int position[numModules] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
 
         bool any() const noexcept;
     };
 
-    /** Mode limits from DESIGN.md 7.1. Subtle's budget is 65 so that three modules can actually fit (D-06). */
-    struct ModeLimits
-    {
-        int maxModules;
-        std::uint32_t budget;
-    };
+    /** The machine has one to eight reels, and a reel is a module (D-145). */
+    static constexpr int minReels = 1;
+    static constexpr int maxReels = 8;
 
-    static ModeLimits limitsFor (Mode mode) noexcept;
+    /** How many modules this seed draws, 1 to 8, evenly spread (D-145). Drawn from the lower thirty bits
+        like everything else, so the mode does not change it. SHUFFLE only considers seeds whose count is
+        the number of reels standing now; that is how a spin keeps the count and a seed still says it all. */
+    static int reelCountOf (std::uint32_t seed) noexcept;
 
     /** Module weights per mode (D-05). Index by ModuleId; Glue is not drawn. */
     static const std::uint32_t* weightsFor (Mode mode) noexcept;
+
+    /** A module for one more reel, drawn by the weights of `mode` from those not standing: RANDOM in the add
+        menu (D-145). Hashed like everything else; `round` counts the asks, so that asking again after taking
+        the module out brings another. Glue when all of them stand. */
+    static ModuleId suggestModule (const Recipe& standing, Mode mode, std::uint32_t round) noexcept;
 
     static Recipe generate (std::uint32_t seed);
     static Recipe generate (std::uint32_t seed, const Locks& locks);

@@ -75,28 +75,6 @@ inline constexpr const ModuleInfo& info (ModuleId m) noexcept
     return moduleInfo[static_cast<int> (m)];
 }
 
-/** The class as it is written on screen. The enum is already in the project's own vocabulary, so this is a
-    spelling rather than a translation - and it lives next to the table it names so the GUI does not grow a
-    second list of the same eight words. */
-inline const char* className (ModuleClass c) noexcept
-{
-    switch (c)
-    {
-        case ModuleClass::zeit:     return "Zeit";
-        case ModuleClass::dynamik:  return "Dynamik";
-        case ModuleClass::ton:      return "Ton";
-        case ModuleClass::dreck:    return "Dreck";
-        case ModuleClass::textur:   return "Textur";
-        case ModuleClass::bewegung: return "Bewegung";
-        case ModuleClass::raum:     return "Raum";
-        case ModuleClass::hoehe:    return juce::CharPointer_UTF8 ("Höhe");
-        case ModuleClass::farbe:    return "Farbe";
-        case ModuleClass::none:     return "";
-    }
-
-    return "";
-}
-
 // ---------------------------------------------------------------------------------------------------------
 // Parameters
 // ---------------------------------------------------------------------------------------------------------
@@ -249,7 +227,7 @@ inline constexpr ParamSpec filterParams[] =
     // The cutoff range depends on the type; paramRange() supplies it (DESIGN.md 5.2 Filter).
     ranged ("Cutoff",    dist::Shape::centred,   Mapping::logarithmic, 800.0, 8000.0, "Hz"),
     ranged ("Resonance", dist::Shape::lowBiased, Mapping::linear,        0.70,   2.50, "Q"),
-    ranged ("Sweep",     dist::Shape::centred,   Mapping::linear,        0.00,   0.40, "%"),
+    ranged ("Sweep",     dist::Shape::centred,   Mapping::linear,        0.00,   1.00, "%"),
     choice ("Shape", numShapes, filterShapeWeights, shapeLabels),
     choice ("Rate",  numRates,  rateWeights,        rateLabels),
     ranged ("Curve", dist::Shape::centred, Mapping::linear, 0.60, 1.80, ""),
@@ -275,7 +253,7 @@ inline constexpr ParamSpec characterParams[] =
     ranged ("Drive", dist::Shape::centred, Mapping::linear,  1.0,  8.0, "dB"),
     ranged ("Tone",  dist::Shape::centred, Mapping::linear, -3.0,  3.0, ""),
     ranged ("Age",   dist::Shape::centred, Mapping::linear,  0.00, 0.40, "%"),
-    ranged ("Mix",   dist::Shape::centred, Mapping::linear,  0.30, 0.70, "%"),
+    ranged ("Mix",   dist::Shape::centred, Mapping::linear,  0.30, 1.00, "%"),
 
     // The shaper (D-127, DSP_NOTES 17). It moves **Mix**; Depth is the excursion, so Depth 0
     // leaves the value exactly where it was and the other four wait for someone to turn it up.
@@ -300,7 +278,7 @@ inline constexpr ParamSpec distortionParams[] =
     ranged ("Freq",  dist::Shape::uniform, Mapping::logarithmic, 40.0, 400.0, "Hz"),
     ranged ("Tone",  dist::Shape::centred, Mapping::linear, -6.0,  3.0, ""),
     choice ("Filter", 2, evenWeights, prePostLabels),
-    ranged ("Mix",   dist::Shape::centred, Mapping::linear,  0.20, 0.55, "%"),
+    ranged ("Mix",   dist::Shape::centred, Mapping::linear,  0.20, 0.90, "%"),
 
     // The shaper (D-127, DSP_NOTES 17). It moves **Drive**; Depth is the excursion, so Depth 0
     // leaves the value exactly where it was and the other four wait for someone to turn it up.
@@ -338,7 +316,7 @@ inline constexpr ParamSpec spaceParams[] =
     choice ("Shape", numShapes, spaceShapeWeights, shapeLabels),
     choice ("Rate",  numRates,  spaceRateWeights,  rateLabels),
     ranged ("Width",   dist::Shape::centred, Mapping::linear, 1.00, 1.40, "%"),
-    ranged ("Pan amt", dist::Shape::centred, Mapping::linear, 0.10, 0.45, "%"),
+    ranged ("Pan amt", dist::Shape::centred, Mapping::linear, 0.10, 0.90, "%"),
     ranged ("Phase",   dist::Shape::uniform, Mapping::linear, 0.00, 1.00, "%"),
     ranged ("Mix",     dist::Shape::centred, Mapping::linear, 0.40, 1.00, "%"),
     ranged ("Curve",   dist::Shape::centred, Mapping::linear, 0.60, 1.80, ""),
@@ -371,10 +349,10 @@ inline constexpr ParamSpec modulationParams[] =
     choice ("Sync", 2, evenWeights, syncLabels),
     choice ("Rate sync", numModRates, modRateWeights, modRateLabels),
     ranged ("Rate free", dist::Shape::centred, Mapping::logarithmic, 0.10, 2.00, "Hz"),
-    ranged ("Depth",     dist::Shape::centred, Mapping::linear,      0.15, 0.50, "%"),
-    ranged ("Feedback",  dist::Shape::centred, Mapping::linear,      0.00, 0.30, "%"),
+    ranged ("Depth",     dist::Shape::centred, Mapping::linear,      0.15, 0.85, "%"),
+    ranged ("Feedback",  dist::Shape::centred, Mapping::linear,      0.00, 0.70, "%"),
     ranged ("Spread",    dist::Shape::centred, Mapping::linear,      0.00, 1.00, "%"),
-    ranged ("Mix",       dist::Shape::centred, Mapping::linear,      0.25, 0.55, "%"),
+    ranged ("Mix",       dist::Shape::centred, Mapping::linear,      0.25, 0.80, "%"),
     choice ("Voices", 2, evenWeights, voiceLabels),
     choice ("Stages", 3, stageWeights, stageLabels),
 
@@ -409,11 +387,11 @@ constexpr double swingFraction (std::uint16_t quantised) noexcept
 inline constexpr ParamSpec delayParams[] =
 {
     choice ("Time", numDelayTimes, delayTimeWeights, delayTimeLabels),
-    ranged ("Feedback", dist::Shape::centred, Mapping::linear,        0.15,   0.50, "%"),
+    ranged ("Feedback", dist::Shape::centred, Mapping::linear,        0.15,   0.65, "%"),
     ranged ("Lo cut",   dist::Shape::centred, Mapping::logarithmic,  80.0,  300.0, "Hz"),
     ranged ("Hi cut",   dist::Shape::centred, Mapping::logarithmic, 3000.0, 9000.0, "Hz"),
     choice ("Ping pong", 2, evenWeights, onOffLabels),
-    ranged ("Mix",      dist::Shape::centred, Mapping::linear,        0.12,   0.35, "%"),
+    ranged ("Mix",      dist::Shape::centred, Mapping::linear,        0.12,   0.55, "%"),
 
     // The shaper (D-127, DSP_NOTES 17). It moves **Mix**; Depth is the excursion, so Depth 0
     // leaves the value exactly where it was and the other four wait for someone to turn it up.
@@ -435,7 +413,7 @@ inline constexpr ParamSpec reverbParams[] =
     ranged ("Decay",    dist::Shape::centred, Mapping::linear, 0.60, 1.80, "s"),
     ranged ("Damping",  dist::Shape::centred, Mapping::linear, 0.30, 0.70, "%"),
     ranged ("Predelay", dist::Shape::centred, Mapping::linear, 0.0, 40.0, "ms"),
-    ranged ("Mix",      dist::Shape::centred, Mapping::linear, 0.08, 0.30, "%"),
+    ranged ("Mix",      dist::Shape::centred, Mapping::linear, 0.08, 0.60, "%"),
 
     // The shaper (D-127, DSP_NOTES 17). It moves **Mix**; Depth is the excursion, so Depth 0
     // leaves the value exactly where it was and the other four wait for someone to turn it up.
@@ -451,16 +429,14 @@ inline constexpr ParamSpec reverbParams[] =
     in with the collected bump as point 1b (`docs/GOLDEN_REGEN.md` section 10); the table is here so that
     the bump is a case label and a weight row rather than a design session.
 
-    **The weights, and the one place the proposal did not add up.** Read literally - "0 at 30 %, plus or
-    minus 5 and plus or minus 7 at 15 % each, plus or minus 3 and plus or minus 4 at 10 % each" - the sum is
-    130 %. Read as pairs it is 80 % with 20 % left for the rest, which is the reading that works and keeps
-    the intent: nothing most often, fifths and fourths next, thirds after, the rest rare. Rounded to whole
-    numbers with both halves of every pair equal, the pairs land on 16 rather than 15. */
+    **The weights** (D-147): fifths first, fourths, then thirds. Until version 9 no interval at all was the
+    likeliest outcome, at 30 of 100, and a pitch module that does not shift is a reel that does nothing. Zero
+    keeps a small share for the plain detuning case; seconds and the tritone stay rare. Symmetric, sum 100. */
 inline constexpr const char* semitoneLabels[] =
     { "-7", "-6", "-5", "-4", "-3", "-2", "-1", "0", "+1", "+2", "+3", "+4", "+5", "+6", "+7" };
 
 inline constexpr std::uint32_t semitoneWeights[] =
-    {   8,    3,    8,    5,    5,    3,    3,  30,    3,    3,    5,    5,    8,    3,    8 };
+    {  16,    1,   14,    7,    8,    1,    1,   4,    1,    1,    8,    7,   14,    1,   16 };
 
 inline constexpr int numSemitones = 15;
 
@@ -472,7 +448,7 @@ inline constexpr ParamSpec pitchParams[] =
     // quantised index has an even number of steps around it - so a rate of exactly 1.0 never comes from the
     // generator, only from an override.
     ranged ("Detune", dist::Shape::centred, Mapping::linear, -25.0, 25.0, "ct"),
-    ranged ("Mix",    dist::Shape::centred, Mapping::linear,   0.20, 0.60, "%"),
+    ranged ("Mix",    dist::Shape::centred, Mapping::linear,   0.20, 1.00, "%"),
 
     // The shaper (D-127, DSP_NOTES 17). It moves **Mix**; Depth is the excursion, so Depth 0
     // leaves the value exactly where it was and the other four wait for someone to turn it up.

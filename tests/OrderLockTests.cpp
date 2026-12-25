@@ -152,13 +152,13 @@ TEST_CASE ("A module added by hand may push the chain past the mode's limit", "[
     // `target` back to the mode's limit after the pinned modules are placed changes nothing: they were
     // already taken, and the clamp only stops the generator adding *more*. What carries 10.3 is that the
     // pinned modules are taken unconditionally, before the loop and before any limit is consulted -
-    // putting `active < limits.maxModules` on that line is what makes this test red.
+    // putting `active < count` on that line is what makes this test red.
     //
     // Neither mentions a number, so the test keeps holding when the distribution changes.
     for (std::uint32_t seed = 0; seed < 64; ++seed)
     {
         const auto plain = RecipeGenerator::generate (seed);
-        const auto limits = RecipeGenerator::limitsFor (plain.mode);
+        const auto count = RecipeGenerator::reelCountOf (seed);
 
         RecipeGenerator::Locks locks;
         auto added = 0;
@@ -209,11 +209,11 @@ TEST_CASE ("A module added by hand may push the chain past the mode's limit", "[
                 CHECK (bigger.isActive (static_cast<ModuleId> (i)));
             }
 
-        INFO ("seed " << seed << ": " << active << " modules against a limit of " << limits.maxModules);
+        INFO ("seed " << seed << ": " << active << " modules against a limit of " << count);
         CHECK (active >= added);
 
         // And at least one seed has to actually exceed the limit, or this test is checking nothing.
-        if (active > limits.maxModules)
+        if (active > count)
             SUCCEED();
     }
 
@@ -224,7 +224,7 @@ TEST_CASE ("A module added by hand may push the chain past the mode's limit", "[
     for (std::uint32_t seed = 0; seed < 64; ++seed)
     {
         const auto plain = RecipeGenerator::generate (seed);
-        const auto limits = RecipeGenerator::limitsFor (plain.mode);
+        const auto count = RecipeGenerator::reelCountOf (seed);
 
         RecipeGenerator::Locks locks;
         bool classTaken[static_cast<int> (ModuleClass::none)] = {};
@@ -261,7 +261,7 @@ TEST_CASE ("A module added by hand may push the chain past the mode's limit", "[
         for (int i = 0; i < numEffectModules; ++i)
             active += bigger.isActive (static_cast<ModuleId> (i)) ? 1 : 0;
 
-        exceeded += active > limits.maxModules ? 1 : 0;
+        exceeded += active > count ? 1 : 0;
     }
 
     INFO (exceeded << " of 64 seeds ended up longer than their mode allows");

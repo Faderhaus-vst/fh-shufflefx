@@ -141,7 +141,8 @@ TEST_CASE ("Switching mode keeps every other decision reachable", "[recipe]")
         INFO ("mode " << toString (static_cast<Mode> (m)));
         REQUIRE (recipe.orderLength >= 1);
         CHECK (recipe.order[recipe.orderLength - 1] == static_cast<std::uint8_t> (ModuleId::glue));
-        CHECK (recipe.budgetUsed <= RecipeGenerator::limitsFor (static_cast<Mode> (m)).budget);
+        // The number of reels belongs to the roll, not to the mode (D-145).
+        CHECK (recipe.orderLength - 1 == RecipeGenerator::reelCountOf (roll));
     }
 }
 
@@ -151,7 +152,6 @@ TEST_CASE ("Rule invariants hold over ten thousand seeds per mode", "[recipe][ru
     for (int m = 0; m < 4; ++m)
     {
         const auto mode = static_cast<Mode> (m);
-        const auto limits = RecipeGenerator::limitsFor (mode);
         INFO ("mode " << toString (mode));
 
         for (int i = 0; i < 10000; ++i)
@@ -177,8 +177,9 @@ TEST_CASE ("Rule invariants hold over ten thousand seeds per mode", "[recipe][ru
                 }
             }
 
-            REQUIRE (active <= limits.maxModules);
-            REQUIRE (recipe.budgetUsed <= limits.budget);
+            REQUIRE (active == RecipeGenerator::reelCountOf (seedValue));
+            REQUIRE (active >= RecipeGenerator::minReels);
+            REQUIRE (active <= RecipeGenerator::maxReels);
             REQUIRE (recipe.orderLength == active + 1);
             REQUIRE (recipe.order[recipe.orderLength - 1] == static_cast<std::uint8_t> (ModuleId::glue));
 

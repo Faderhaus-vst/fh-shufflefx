@@ -15,8 +15,7 @@ namespace
 namespace purpose
 {
     constexpr std::uint32_t swing          = 0x0001;
-    constexpr std::uint32_t targetCount    = 0x0002;
-    constexpr std::uint32_t selection      = 0x0006;
+    // 0x0002 was the target count until version 8, 0x0006 the free selection until version 7.
     constexpr std::uint32_t order          = 0x0003;
     constexpr std::uint32_t distPreFilter  = 0x0004;
     constexpr std::uint32_t delayPreReverb = 0x0005;
@@ -32,6 +31,10 @@ namespace purpose
     constexpr std::uint32_t archetype      = 0x0500;    // once per recipe: which chain idea (D-143)
     constexpr std::uint32_t archetypeSlot  = 0x0510;    // + slot index: which module fills it
     constexpr std::uint32_t chaosSwap      = 0x0520;    // Chaos only: one neighbour swap in the order
+    constexpr std::uint32_t reelCount      = 0x0530;    // once per recipe: how many modules (D-145)
+    constexpr std::uint32_t archetypeCut   = 0x0531;    // which slots go when the chain is shorter than the idea
+    constexpr std::uint32_t suggestion     = 0x10000;   // + round and chain length: RANDOM in the add menu
+    constexpr std::uint32_t extraReel      = 0x0540;    // + reel index: the modules beyond the idea
 }
 
 constexpr const char* globalId = "global";
@@ -94,11 +97,11 @@ std::uint16_t intoRange (std::uint16_t index, double lo, double hi) noexcept
     re-roll gives a different module of the same mode. */
 void drawColourSpecifics (Recipe& recipe, std::uint32_t seed, ModuleId module, int reroll) noexcept;
 
-/** Sweet spots (D-143): where a drawn value sits inside its range, per mode. The ranges themselves stay as
-    they are - a hand on the knob still reaches every value - but a shuffle only lands where the listening
-    check found chains that work: a gate that leaves enough of the signal for the autogain to bring back, a
-    low-pass that does not take the air away, a high-pass that keeps the kick, rooms and echoes that end.
-    Chaos gets the widest windows, Subtle the narrowest. Runs after the draw, in `generate` and `drawModule`. */
+/** Sweet spots (D-143, D-147): the window inside a range that a shuffle draws from, per mode. The ranges stay
+    wider than that - a hand on the knob reaches every value. Until version 9 the windows only kept a chain
+    safe and left most effects barely audible; now each has a floor as well, so an effect that is in the chain
+    is heard. Subtle sits lowest, Chaos highest. What a strong setting breaks, the listening check sorts out.
+    Runs after the draw, in `generate` and `drawModule`. */
 void applySweetSpots (Recipe& recipe, ModuleId module) noexcept;
 
 double normalised (const Recipe& recipe, ModuleId module, int index) noexcept
@@ -108,65 +111,128 @@ double normalised (const Recipe& recipe, ModuleId module, int index) noexcept
 
 int mixParamIndex (ModuleId module) noexcept;
 
-void applySweetSpots (Recipe& recipe, ModuleId module) noexcept
+/** What Delay and Reverb may add up to: a room around the sound in Subtle, a sound inside a room elsewhere. */
+constexpr double wetBudgetOf (Mode mode) noexcept { return mode == Mode::subtle ? 0.45 : 0.80; }
+
+/** A long chain is mixed drier per module (D-145). Four modules at full wet are a sound; eight are mud, and
+    the autogain runs out of reach. From the fifth module on every drawn mix comes down a step, so the whole
+    stays about as wet as four. Only what a seed draws: a hand on the knob reaches everything. */
+void applyCrowding (Recipe& recipe, ModuleId module) noexcept
 {
-    const auto modeIndex = static_cast<int> (recipe.mode) & 3;
+    auto count = 0;
+
+    for (int i = 0; i < numEffectModules; ++i)
+        if (recipe.modules[i].active)
+            ++count;
+
+    constexpr double carefulScale[] = { 1.0, 0.90, 0.80, 0.70, 0.60 };   // 4, 5, 6, 7, 8 modules
+    constexpr double strongScale[] = { 1.0, 0.95, 0.90, 0.85, 0.80 };   // Dirty and Chaos stay wet (D-147)
+    const auto step = std::clamp (count - 4, 0, 4);
+    const auto factor = recipe.mode == Mode::subtle || recipe.mode == Mode::rhythmic ? carefulScale[step] : strongScale[step];
+
+    if (step == 0 || module == ModuleId::glue)
+        return;
+
     auto& params = recipe.modules[static_cast<int> (module)].params;
 
-    // Chaos stacks the most modules, and each one that blends in loses a little level and phase; a fifth
-    // less wet on every one keeps the whole chain within what the autogain may bring back.
-    if (recipe.mode == Mode::chaos && module != ModuleId::glue)
-        if (const auto mix = mixParamIndex (module); mix >= 0)
-            params[mix] = scaleIndex (params[mix], 0.8);
+    if (const auto mix = mixParamIndex (module); mix >= 0)
+        params[mix] = scaleIndex (params[mix], factor);
 
-    //                                 Subtle Rhythmic Dirty Chaos
-    constexpr double gateDepthTop[] = { 0.25,  0.20,   0.30, 0.50 };   // of 35..85 %
-    constexpr double gateMixTop[]   = { 0.35,  0.30,   0.40, 0.65 };
-    constexpr double gateDutyFloor[]= { 0.40,  0.40,   0.35, 0.20 };   // of 25..60 %: open long enough   // of 60..100 %: some dry stays
-    constexpr double lowPassFloor[] = { 0.55,  0.50,   0.45, 0.30 };   // of 800..8000 Hz, log
-    constexpr double highPassTop[]  = { 0.50,  0.60,   0.55, 0.80 };   // of 60..600 Hz, log
-    constexpr double resonanceTop[] = { 0.55,  0.70,   0.70, 1.00 };
-    constexpr double decayTop[]     = { 0.65,  0.65,   0.75, 0.85 };
-    constexpr double feedbackTop[]  = { 0.70,  0.80,   0.80, 0.90 };
+    // A gate or a closed filter among many other modules takes more level than the autogain may bring back.
+    if (module == ModuleId::gate)
+        params[2] = scaleIndex (params[2], 1.0 - 0.22 * step);
+    else if (module == ModuleId::filter && params[0] == 0)
+        params[1] = intoRange (params[1], 0.1 * step, 1.0);
+    else if (module == ModuleId::filter && params[0] == 1)
+        params[1] = scaleIndex (params[1], 1.0 - 0.1 * step);
+}
+
+/** A window per mode, as values on the parameter's own axis: Subtle, Rhythmic, Dirty, Chaos. */
+struct Window
+{
+    double low[4], high[4];
+};
+
+void applySweetSpots (Recipe& recipe, ModuleId module) noexcept
+{
+    const auto mode = static_cast<int> (recipe.mode) & 3;
+    auto& params = recipe.modules[static_cast<int> (module)].params;
+
+    // From the whole range into the mode's window. For parameters on a linear axis with a fixed range.
+    const auto into = [&] (int index, const Window& window)
+    {
+        const auto& spec = paramTable (module).specs[index];
+        const auto unit = [&spec] (double value) { return (value - spec.minimum) / (spec.maximum - spec.minimum); };
+        params[index] = intoRange (params[index], unit (window.low[mode]), unit (window.high[mode]));
+    };
+
+    // The same as shares of the range, for the logarithmic and the type-dependent ones.
+    const auto intoShare = [&] (int index, const Window& window)
+    {
+        params[index] = intoRange (params[index], window.low[mode], window.high[mode]);
+    };
 
     switch (module)
     {
         case ModuleId::gate:
-            params[2] = intoRange (params[2], 0.0, gateDepthTop[modeIndex]);
-            params[5] = intoRange (params[5], 0.0, gateMixTop[modeIndex]);
-            params[7] = intoRange (params[7], gateDutyFloor[modeIndex], 1.0);
+            into (2, { { 0.35, 0.50, 0.45, 0.50 }, { 0.50, 0.85, 0.75, 0.85 } });    // depth
+            into (5, { { 0.60, 0.85, 0.80, 0.85 }, { 0.80, 1.00, 1.00, 1.00 } });    // mix
+            into (7, { { 0.40, 0.30, 0.30, 0.25 }, { 0.60, 0.60, 0.60, 0.55 } });    // duty: open long enough
             break;
 
         case ModuleId::filter:
+            // Low-pass: how far it closes. High-pass: how far it opens. A band-pass sits anywhere.
             if (params[0] == 0)
-                params[1] = intoRange (params[1], lowPassFloor[modeIndex], 1.0);
+                intoShare (1, { { 0.30, 0.00, 0.00, 0.00 }, { 0.80, 0.60, 0.55, 0.65 } });
             else if (params[0] == 1)
-                params[1] = intoRange (params[1], 0.0, highPassTop[modeIndex]);
+                intoShare (1, { { 0.20, 0.35, 0.30, 0.35 }, { 0.60, 0.95, 0.85, 1.00 } });
 
-            params[2] = intoRange (params[2], 0.0, resonanceTop[modeIndex]);
+            into (2, { { 0.70, 1.20, 1.20, 1.40 }, { 1.60, 2.40, 2.40, 2.50 } });    // resonance
+
+            // The sweep is what makes a filter an effect rather than a tone setting. Zero stays zero.
+            if (params[3] > 0)
+                into (3, { { 0.15, 0.45, 0.40, 0.50 }, { 0.40, 0.95, 0.85, 1.00 } });
+
             break;
 
-        case ModuleId::reverb:
-            params[2] = intoRange (params[2], 0.0, decayTop[modeIndex]);
+        case ModuleId::character:
+            into (1, { { 2.00, 4.00, 5.00, 4.50 }, { 5.00, 8.00, 8.00, 8.00 } });    // drive
+            into (4, { { 0.35, 0.65, 0.75, 0.75 }, { 0.60, 0.95, 1.00, 1.00 } });    // mix
+            break;
+
+        case ModuleId::distortion:
+            into (1, { { 4.00, 7.00, 10.0, 9.00 }, { 9.00, 15.0, 18.0, 18.0 } });    // drive
+            into (7, { { 0.20, 0.45, 0.60, 0.60 }, { 0.40, 0.75, 0.90, 0.90 } });    // mix
+            break;
+
+        case ModuleId::space:
+            into (3, { { 0.15, 0.45, 0.40, 0.50 }, { 0.40, 0.85, 0.80, 0.90 } });    // pan amount
+            into (5, { { 0.50, 0.80, 0.80, 0.85 }, { 0.80, 1.00, 1.00, 1.00 } });    // mix
+            break;
+
+        case ModuleId::modulation:
+            into (4, { { 0.25, 0.50, 0.50, 0.55 }, { 0.50, 0.80, 0.80, 0.85 } });    // depth
+            into (5, { { 0.00, 0.30, 0.30, 0.35 }, { 0.30, 0.65, 0.65, 0.70 } });    // feedback
+            into (7, { { 0.30, 0.50, 0.50, 0.55 }, { 0.50, 0.75, 0.75, 0.80 } });    // mix
             break;
 
         case ModuleId::delay:
-            params[1] = intoRange (params[1], 0.0, feedbackTop[modeIndex]);
+            into (1, { { 0.18, 0.30, 0.30, 0.35 }, { 0.40, 0.58, 0.58, 0.62 } });    // feedback
+            into (5, { { 0.16, 0.30, 0.28, 0.32 }, { 0.32, 0.50, 0.48, 0.55 } });    // mix
             break;
 
-        // Freeze, Smear and Scatter replace the sound with grains of it, and Gated and Pump cut it in time:
-        // with much of them in the blend, what is left is too thin for the autogain to bring back. The
-        // others blend as the mode's profile says.
-        case ModuleId::grain:
-            params[colourParam::mix] = scaleIndex (params[colourParam::mix], 0.65);
+        case ModuleId::reverb:
+            intoShare (2, { { 0.00, 0.10, 0.10, 0.15 }, { 0.65, 0.65, 0.70, 0.85 } });    // decay
+            into (5, { { 0.14, 0.22, 0.24, 0.30 }, { 0.28, 0.45, 0.48, 0.60 } });         // mix
             break;
 
-        case ModuleId::motion:
-            if (params[colourParam::type] == 3 || params[colourParam::type] == 4)
-                params[colourParam::mix] = scaleIndex (params[colourParam::mix], 0.75);
+        case ModuleId::pitch:
+            into (2, { { 0.25, 0.50, 0.60, 0.65 }, { 0.50, 0.90, 1.00, 1.00 } });    // mix
             break;
 
-        default:
+        // The colour modules take their windows from the mode's profile (`drawColourSpecifics`).
+        case ModuleId::grain: case ModuleId::tone: case ModuleId::lofi: case ModuleId::motion:
+        case ModuleId::noise: case ModuleId::time: case ModuleId::glue:
             break;
     }
 }
@@ -362,19 +428,10 @@ int characteristicParamIndex (ModuleId module) noexcept
 // --- module weights per mode (D-05) --------------------------------------------------------------------
 
 /** Chance of even attempting a second Time slot, per mode (D-47). Subtle never gets one. */
-constexpr std::uint32_t secondSlotChance[] = { 0, 25, 25, 40 };
+constexpr std::uint32_t strongTimePositionWeights[numTimePositions] = { 34, 20, 10, 20, 10, 6 };
+constexpr std::uint32_t strongEveryWeights[] = { 80, 20, 0 };
 
-/** How many modules a recipe aims for, per mode (D-49). The budget is a ceiling from here on, not a
-    reason to keep filling: when the target cannot be reached the recipe simply stays smaller. */
-constexpr std::uint32_t targetCountWeights[4][3] =
-{
-    { 15, 45, 40 },    // Subtle: 1, 2, 3
-    { 25, 45, 30 },    // Rhythmic: 2, 3, 4
-    { 25, 45, 30 },    // Dirty: 2, 3, 4
-    { 30, 40, 30 }     // Chaos: 3, 4, 5
-};
-
-constexpr int targetCountFirst[] = { 1, 2, 2, 3 };
+constexpr std::uint32_t secondSlotChance[] = { 0, 60, 45, 70 };
 
 // The last column is Pitch (D-121). **Provisional**: it is a strong, distinct intervention, so it is rare
 // where the mode is restrained and common where it is not - the same shape as Distortion's column, one step
@@ -388,11 +445,11 @@ constexpr int targetCountFirst[] = { 1, 2, 2, 3 };
 // The last four columns are the colour modules Grain, Tone, Lo-Fi and Motion (D-142). Where a mode wants
 // colour is in these four numbers: Subtle reaches for a little Tone and Motion, Rhythmic for Grain (chop,
 // scatter) and Motion (pump, gated), Dirty for Lo-Fi, Chaos for all of it. They compete with the other
-// modules for the same places and the same budget, so a colourful seed has fewer of the rest.
+// modules for the same places, so a colourful seed has fewer of the rest.
 constexpr std::uint32_t subtleWeights[numEffectModules]   = {  4,  8, 30, 10,  0,  6, 26, 14, 18, 26,  6,   4,  8,  4, 10 };
-constexpr std::uint32_t rhythmicWeights[numEffectModules] = { 30, 30, 18,  8,  6,  6, 10,  8, 18, 10,  8,  16,  8,  8, 16 };
-constexpr std::uint32_t dirtyWeights[numEffectModules]    = { 12, 12, 15, 30, 30, 12,  8, 10, 12,  8, 12,   8, 14, 26,  8 };
-constexpr std::uint32_t chaosWeights[numEffectModules]    = { 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,  26, 26, 26, 26 };
+constexpr std::uint32_t rhythmicWeights[numEffectModules] = { 36, 30, 18,  8,  8,  3,  8, 10, 18, 10, 10,  28, 12, 10, 18 };
+constexpr std::uint32_t dirtyWeights[numEffectModules]    = { 14, 12, 15, 20, 32,  8,  6, 10, 12,  8, 14,  14, 18, 30, 10 };
+constexpr std::uint32_t chaosWeights[numEffectModules]    = { 28, 18, 18, 12, 22,  6, 10, 18, 20, 20, 24,  36, 34, 28, 26 };
 
 // --- chain archetypes (D-143) ----------------------------------------------------------------------------
 //
@@ -511,17 +568,10 @@ bool RecipeGenerator::Locks::any() const noexcept
     return false;
 }
 
-RecipeGenerator::ModeLimits RecipeGenerator::limitsFor (Mode mode) noexcept
+int RecipeGenerator::reelCountOf (std::uint32_t seed) noexcept
 {
-    switch (mode)
-    {
-        case Mode::subtle:   return { 3,  65 };
-        case Mode::rhythmic: return { 4, 100 };
-        case Mode::dirty:    return { 4, 100 };
-        case Mode::chaos:    return { 5, 150 };
-    }
-
-    return { 3, 65 };
+    auto rng = rngFor (seed, globalId, purpose::reelCount);
+    return minReels + static_cast<int> (rng.nextBelow (static_cast<std::uint32_t> (maxReels - minReels + 1)));
 }
 
 const std::uint32_t* RecipeGenerator::weightsFor (Mode mode) noexcept
@@ -535,6 +585,22 @@ const std::uint32_t* RecipeGenerator::weightsFor (Mode mode) noexcept
     }
 
     return subtleWeights;
+}
+
+ModuleId RecipeGenerator::suggestModule (const Recipe& standing, Mode mode, std::uint32_t round) noexcept
+{
+    std::uint32_t weights[numEffectModules] = {};
+    std::uint32_t total = 0;
+
+    for (int i = 0; i < numEffectModules; ++i)
+        if (! standing.isActive (static_cast<ModuleId> (i)))
+            total += (weights[i] = weightsFor (mode)[i]);
+
+    if (total == 0)
+        return ModuleId::glue;
+
+    auto rng = rngFor (standing.seed, globalId, purpose::suggestion + round * 16u + static_cast<std::uint32_t> (standing.orderLength));
+    return static_cast<ModuleId> (dist::weightedChoice (rng, weights, numEffectModules));
 }
 
 double RecipeGenerator::contrastFloorOf (const Recipe& recipe, ModuleId module) noexcept
@@ -689,7 +755,6 @@ Recipe RecipeGenerator::generate (std::uint32_t seed, const Locks& locks)
     recipe.mode = seed::modeOf (seed);
 
     const auto mode = recipe.mode;
-    const auto limits = limitsFor (mode);
 
     // --- 1. Swing ------------------------------------------------------------------------------------
     {
@@ -703,6 +768,11 @@ Recipe RecipeGenerator::generate (std::uint32_t seed, const Locks& locks)
         // Subtle is the only mode without a second slot at all; the others differ by probability (D-47).
         const auto secondChance = secondSlotChance[static_cast<int> (mode)];
         const int maxSlots = secondChance > 0 ? 2 : 1;
+
+        // Outside Subtle the cut comes early in the bar and in nearly every bar (D-147): once every four
+        // bars on the last sixteenth is an ornament, not an effect.
+        const auto* positionWeightsFor = mode == Mode::subtle ? timePositionWeights : strongTimePositionWeights;
+        const auto* everyWeightsFor = mode == Mode::subtle ? everyWeights : strongEveryWeights;
 
         std::uint32_t modeWeights[numTimeModes];
 
@@ -778,7 +848,7 @@ Recipe RecipeGenerator::generate (std::uint32_t seed, const Locks& locks)
             }
             {
                 auto rng = rngFor (seed, info (ModuleId::time).id, base + 3);
-                slot.every = static_cast<std::uint8_t> (dist::weightedChoice (rng, everyWeights, 3));
+                slot.every = static_cast<std::uint8_t> (dist::weightedChoice (rng, everyWeightsFor, 3));
             }
             {
                 auto rng = rngFor (seed, info (ModuleId::time).id, base + 4);
@@ -790,7 +860,7 @@ Recipe RecipeGenerator::generate (std::uint32_t seed, const Locks& locks)
             }
         };
 
-        drawModeAndPosition (0, timePositionWeights);
+        drawModeAndPosition (0, positionWeightsFor);
         recipe.slotCount = 1;
 
         if (maxSlots > 1)
@@ -804,7 +874,7 @@ Recipe RecipeGenerator::generate (std::uint32_t seed, const Locks& locks)
                 std::uint32_t remaining[numTimePositions] = {};
 
                 for (int i = 0; i < numTimePositions; ++i)
-                    remaining[i] = i > recipe.slots[0].position ? timePositionWeights[i] : 0u;
+                    remaining[i] = i > recipe.slots[0].position ? positionWeightsFor[i] : 0u;
 
                 if (drawModeAndPosition (1, remaining))
                     recipe.slotCount = 2;
@@ -830,16 +900,10 @@ Recipe RecipeGenerator::generate (std::uint32_t seed, const Locks& locks)
 
     // --- 3. Module selection (DESIGN.md 7.2) ----------------------------------------------------------
     {
-        // The target is drawn before selection and is the only thing that decides how full a recipe
-        // gets. Falling short because of budget or classes is a valid outcome, never refilled (D-49).
-        int target = limits.maxModules;
-        {
-            auto rng = rngFor (seed, globalId, purpose::targetCount);
-            const auto modeIndex = static_cast<int> (mode);
-            target = targetCountFirst[modeIndex]
-                   + static_cast<int> (dist::weightedChoice (rng, targetCountWeights[modeIndex], 3));
-            target = std::min (target, limits.maxModules);
-        }
+        // The count comes first and is kept exactly (D-145): the machine shows one reel per module, and a
+        // spin that came up one short would lose a reel. It replaces both the target count of D-49 and the
+        // budget of D-05 - what keeps a long chain clear is `applyCrowding`, not a cost.
+        const auto target = reelCountOf (seed);
 
         const auto* weights = weightsFor (mode);
 
@@ -851,11 +915,25 @@ Recipe RecipeGenerator::generate (std::uint32_t seed, const Locks& locks)
             archetype = archetypes.items[rng.nextBelow (static_cast<std::uint32_t> (archetypes.count))];
         }
 
-        (void) target;
+        // A chain shorter than the idea drops slots from it, the room at the end last of all.
+        if (archetype.count > target)
+        {
+            auto rng = rngFor (seed, globalId, purpose::archetypeCut);
+
+            while (archetype.count > target)
+            {
+                const auto choices = archetype.count == 2 ? 2 : archetype.count - 1;
+                const auto gone = static_cast<int> (rng.nextBelow (static_cast<std::uint32_t> (choices)));
+
+                for (int i = gone; i + 1 < archetype.count; ++i)
+                    archetype.slots[i] = archetype.slots[i + 1];
+
+                --archetype.count;
+            }
+        }
 
         bool classTaken[static_cast<int> (ModuleClass::none)] = {};
         int active = 0;
-        std::uint32_t remaining = limits.budget;
 
         const auto costOf = [&] (ModuleId m)
         {
@@ -873,9 +951,7 @@ Recipe RecipeGenerator::generate (std::uint32_t seed, const Locks& locks)
                 classTaken[static_cast<int> (moduleClass)] = true;
 
             ++active;
-            const auto cost = costOf (m);
-            remaining = cost > remaining ? 0u : remaining - cost;
-            recipe.budgetUsed += cost;
+            recipe.budgetUsed += costOf (m);
         };
 
         // A lock the user set by hand. An added module is handled apart, below.
@@ -887,7 +963,10 @@ Recipe RecipeGenerator::generate (std::uint32_t seed, const Locks& locks)
         // At most two colour modules from the seed (D-143): every one of them takes level and shape, and
         // three or four on top of each other left chains the autogain could not bring back. Locked or
         // added ones are the user's and do not count against it.
-        constexpr int maxColourModules = 2;
+        //
+        // A long chain in Dirty and Chaos may have a third (D-147): they are the strongest modules there are.
+        // Not in Rhythmic, where gate, time and grain already cut the same sound three times.
+        const auto maxColourModules = (mode == Mode::dirty || mode == Mode::chaos) && target >= 5 ? 3 : 2;
 
         const auto colourCount = [&]
         {
@@ -907,16 +986,24 @@ Recipe RecipeGenerator::generate (std::uint32_t seed, const Locks& locks)
 
             std::fill (std::begin (classTaken), std::end (classTaken), false);
             active = 0;
-            remaining = limits.budget;
             recipe.budgetUsed = 0;
 
-            // Locked modules placed first count against budget and limit (DESIGN.md 10.2).
+            // Locked modules placed first take reels like any other (DESIGN.md 10.2).
             if (pinLocks)
                 for (int i = 0; i < numEffectModules; ++i)
                     if (lockedByHand (i))
                         take (static_cast<ModuleId> (i));
 
-            for (int s = 0; s < archetype.count && active < limits.maxModules; ++s)
+            const auto isFree = [&] (int i)
+            {
+                const auto moduleClass = info (static_cast<ModuleId> (i)).moduleClass;
+
+                return ! recipe.modules[i].active
+                    && (classAllowsSeveral (moduleClass) || ! classTaken[static_cast<int> (moduleClass)])
+                    && (moduleClass != ModuleClass::farbe || colourCount() < maxColourModules);
+            };
+
+            for (int s = 0; s < archetype.count && active < target; ++s)
             {
                 const auto mask = archetype.slots[s];
                 bool filled = false;
@@ -932,19 +1019,9 @@ Recipe RecipeGenerator::generate (std::uint32_t seed, const Locks& locks)
                 std::uint32_t candidates[numEffectModules] = {};
                 std::uint32_t total = 0, eligible = 0;
 
-                const auto isEligible = [&] (int i)
-                {
-                    const auto m = static_cast<ModuleId> (i);
-                    const auto moduleClass = info (m).moduleClass;
-
-                    return ! locks.removed[i] && costOf (m) <= remaining
-                        && (classAllowsSeveral (moduleClass) || ! classTaken[static_cast<int> (moduleClass)])
-                        && (moduleClass != ModuleClass::farbe || colourCount() < maxColourModules);
-                };
-
                 for (int i = 0; i < numEffectModules; ++i)
                 {
-                    if ((mask & (1u << i)) == 0 || ! isEligible (i))
+                    if ((mask & (1u << i)) == 0 || ! isFree (i))
                         continue;
 
                     candidates[i] = weights[i];
@@ -953,15 +1030,35 @@ Recipe RecipeGenerator::generate (std::uint32_t seed, const Locks& locks)
                 }
 
                 if (eligible == 0)
-                    continue;    // removed, unaffordable or taken: the chain is one shorter
+                    continue;    // taken: one of the extra reels below fills in
 
                 // A mode that never weights any of the slot's modules still gets one of them, evenly.
                 if (total == 0)
                     for (int i = 0; i < numEffectModules; ++i)
-                        if (candidates[i] == 0 && (mask & (1u << i)) != 0 && isEligible (i))
+                        if (candidates[i] == 0 && (mask & (1u << i)) != 0 && isFree (i))
                             candidates[i] = 1;
 
                 auto rng = rngFor (seed, globalId, purpose::archetypeSlot + static_cast<std::uint32_t> (s));
+                take (static_cast<ModuleId> (dist::weightedChoice (rng, candidates, numEffectModules)));
+            }
+
+            // The reels beyond the idea: whatever the mode likes and the rules still allow. The rules leave
+            // eleven modules, so only a hand full of locks can use them up; then any free module will do,
+            // because the count is what the user sees.
+            for (int extra = 0; active < target; ++extra)
+            {
+                std::uint32_t candidates[numEffectModules] = {};
+                std::uint32_t total = 0;
+
+                for (int i = 0; i < numEffectModules; ++i)
+                    if (isFree (i))
+                        total += (candidates[i] = weights[i]);
+
+                if (total == 0)
+                    for (int i = 0; i < numEffectModules; ++i)
+                        candidates[i] = recipe.modules[i].active ? 0u : 1u + weights[i];
+
+                auto rng = rngFor (seed, globalId, purpose::extraReel + static_cast<std::uint32_t> (extra));
                 take (static_cast<ModuleId> (dist::weightedChoice (rng, candidates, numEffectModules)));
             }
         };
@@ -981,6 +1078,16 @@ Recipe RecipeGenerator::generate (std::uint32_t seed, const Locks& locks)
 
         if (! honoured)
             select (true);
+
+        // **A removed module leaves its slot empty** (D-144). It is taken out after the selection and not kept
+        // from being drawn: excluded there, its slot drew a replacement and the freed budget could change
+        // the slots after it, so taking one module out put another in.
+        for (int i = 0; i < numEffectModules; ++i)
+            if (locks.removed[i] && recipe.modules[i].active)
+            {
+                recipe.modules[i].active = false;
+                recipe.budgetUsed -= costOf (static_cast<ModuleId> (i));
+            }
 
         // Modules added by hand are not part of the selection at all: they join at the very end (see there).
 
@@ -1047,17 +1154,18 @@ Recipe RecipeGenerator::generate (std::uint32_t seed, const Locks& locks)
             }
         }
 
-        // The filter's sweep is off more often than not (DESIGN.md 5.2 Filter).
+        // In Subtle the filter stands still one time in three (DESIGN.md 5.2 Filter, D-147).
         if (m == ModuleId::filter)
         {
             auto rng = rngFor (seed, info (m).id, purpose::sweepIsZero);
 
-            if (dist::drawBool (rng, 35))
+            if (mode == Mode::subtle && dist::drawBool (rng, 35))
                 target.params[3] = 0;
         }
 
         drawColourSpecifics (recipe, seed, m, 0);
         applySweetSpots (recipe, m);
+        applyCrowding (recipe, m);
     }
 
     // --- 5. Rate relatedness (DESIGN.md 7.5, D-38) ----------------------------------------------------
@@ -1145,11 +1253,12 @@ Recipe RecipeGenerator::generate (std::uint32_t seed, const Locks& locks)
                     scaleIndex (recipe.param (m, index), factor);
         };
 
-        if (recipe.isActive (ModuleId::time) && recipe.isActive (ModuleId::gate))
+        // Only Subtle holds these back; the other modes are meant to be strong (D-147).
+        if (mode == Mode::subtle && recipe.isActive (ModuleId::time) && recipe.isActive (ModuleId::gate))
             scaleParam (ModuleId::gate, 2, 0.6);
 
         if (recipe.isActive (ModuleId::delay) && recipe.isActive (ModuleId::reverb)
-            && normalised (recipe, ModuleId::delay, 1) > (0.35 - 0.15) / (0.50 - 0.15))
+            && mode == Mode::subtle && paramValue (recipe, ModuleId::delay, 1) > 0.35)
             scaleParam (ModuleId::reverb, 5, 0.7);
 
         // A deep RampDown gate leaves holes the delay may fill: the same index now maps to a wider range,
@@ -1167,19 +1276,19 @@ Recipe RecipeGenerator::generate (std::uint32_t seed, const Locks& locks)
                 offsetIndex (recipe.param (ModuleId::noise, 1), -steps);
         }
 
-        if (recipe.isActive (ModuleId::distortion) && recipe.isActive (ModuleId::gate))
+        if (mode == Mode::subtle && recipe.isActive (ModuleId::distortion) && recipe.isActive (ModuleId::gate))
             scaleParam (ModuleId::distortion, 7, 0.75);
 
-        // Delay and Reverb share a wet budget of 45 percent (DESIGN.md 7.3, D-12).
+        // Delay and Reverb share a wet budget (DESIGN.md 7.3, D-12).
         if (recipe.isActive (ModuleId::delay) && recipe.isActive (ModuleId::reverb))
         {
             const auto delayMix = paramValue (recipe, ModuleId::delay, 5);
             const auto reverbMix = paramValue (recipe, ModuleId::reverb, 5);
             const auto total = delayMix + reverbMix;
 
-            if (total > 0.45)
+            if (total > wetBudgetOf (mode))
             {
-                const auto factor = 0.45 / total;
+                const auto factor = wetBudgetOf (mode) / total;
                 scaleParam (ModuleId::delay, 5, factor);
                 scaleParam (ModuleId::reverb, 5, factor);
             }
@@ -1413,7 +1522,7 @@ Recipe RecipeGenerator::generate (std::uint32_t seed, const Locks& locks)
 
                 if (mix >= 0)
                     recipe.modules[static_cast<int> (later)].params[mix] =
-                        scaleIndex (recipe.param (later, mix), 0.7);
+                        scaleIndex (recipe.param (later, mix), mode == Mode::subtle ? 0.7 : 0.85);
             }
         }
     }
@@ -1426,7 +1535,9 @@ Recipe RecipeGenerator::generate (std::uint32_t seed, const Locks& locks)
             if (recipe.modules[i].active)
                 ++nonGlueActive;
 
-        if (nonGlueActive < 2)
+        // One quiet module next to the loud ones is Subtle's rule (D-147). In the other modes it took the
+        // strength out of a module that had just been drawn strong.
+        if (nonGlueActive < 2 || mode != Mode::subtle)
         {
             recipe.contrastSkipped = true;
         }
@@ -1625,6 +1736,7 @@ void RecipeGenerator::drawModule (Recipe& recipe, std::uint32_t seed, ModuleId m
 
     drawColourSpecifics (recipe, seed, module, reroll);
     applySweetSpots (recipe, module);
+    applyCrowding (recipe, module);
 
     // The couplings, applied to this module and to nothing else (DESIGN.md 10.5). Each is the same rule the
     // generator runs, read from the side of the module being added.
@@ -1634,11 +1746,13 @@ void RecipeGenerator::drawModule (Recipe& recipe, std::uint32_t seed, ModuleId m
             target.params[p] = scaleIndex (recipe.param (module, p), factor);
     };
 
-    if (module == ModuleId::gate && recipe.isActive (ModuleId::time))
+    const auto subtle = recipe.mode == Mode::subtle;
+
+    if (subtle && module == ModuleId::gate && recipe.isActive (ModuleId::time))
         scaleOwn (2, 0.6);
 
-    if (module == ModuleId::reverb && recipe.isActive (ModuleId::delay)
-        && normalised (recipe, ModuleId::delay, 1) > (0.35 - 0.15) / (0.50 - 0.15))
+    if (subtle && module == ModuleId::reverb && recipe.isActive (ModuleId::delay)
+        && paramValue (recipe, ModuleId::delay, 1) > 0.35)
         scaleOwn (5, 0.7);
 
     if (module == ModuleId::noise && recipe.isActive (ModuleId::reverb))
@@ -1647,7 +1761,7 @@ void RecipeGenerator::drawModule (Recipe& recipe, std::uint32_t seed, ModuleId m
         target.params[1] = offsetIndex (recipe.param (module, 1), -steps);
     }
 
-    if (module == ModuleId::distortion && recipe.isActive (ModuleId::gate))
+    if (subtle && module == ModuleId::distortion && recipe.isActive (ModuleId::gate))
         scaleOwn (7, 0.75);
 
     // The shared wet budget is the one mutual coupling. Variant c scales only the newcomer: the module that
@@ -1657,8 +1771,8 @@ void RecipeGenerator::drawModule (Recipe& recipe, std::uint32_t seed, ModuleId m
     {
         const auto total = paramValue (recipe, ModuleId::delay, 5) + paramValue (recipe, ModuleId::reverb, 5);
 
-        if (total > 0.45)
-            scaleOwn (5, 0.45 / total);
+        if (total > wetBudgetOf (recipe.mode))
+            scaleOwn (5, wetBudgetOf (recipe.mode) / total);
     }
 }
 

@@ -34,10 +34,9 @@ TEST_CASE ("Formatted seeds have the documented shape", "[seed]")
     const auto prefix = "V" + juce::String (currentGeneratorVersion) + "-";
 
     INFO ("formatted: " << text);
-    CHECK (text.length() == 11);                 // "V2-XXXX-XXX"
     CHECK (text.startsWith (prefix));
-    CHECK (text[7] == '-');
-    CHECK (text.removeCharacters ("-").substring (2).length() == 7);
+    CHECK (text.substring (prefix.length()).length() == 8);    // "XXXX-XXX", however long the version is
+    CHECK (text.substring (prefix.length())[4] == '-');
 }
 
 TEST_CASE ("Every seed value survives a string round trip", "[seed]")
@@ -65,7 +64,7 @@ TEST_CASE ("Input is case insensitive and dashes are optional", "[seed]")
 {
     const auto value = 0xDEADBEEFu;
     const auto canonical = seed::toString (value);
-    const auto body = canonical.removeCharacters ("-").substring (2);
+    const auto body = canonical.removeCharacters ("-").getLastCharacters (7);
 
     for (const auto& variant : { canonical,
                                  canonical.toLowerCase(),
@@ -91,7 +90,7 @@ TEST_CASE ("Confusable characters are accepted as their look-alikes", "[seed]")
 
     for (std::uint32_t value = 0; value < 20000 && (checkedZero < 3 || checkedOne < 3); ++value)
     {
-        const auto body = seed::toString (value).removeCharacters ("-").substring (2);
+        const auto body = seed::toString (value).removeCharacters ("-").getLastCharacters (7);
 
         seed::Parsed parsed;
 
@@ -132,7 +131,7 @@ TEST_CASE ("A bare body starting with V is not mistaken for a version prefix", "
 
     for (std::uint32_t value = firstWithV; value < firstWithV + 64; ++value)
     {
-        const auto body = seed::toString (value).removeCharacters ("-").substring (2);
+        const auto body = seed::toString (value).removeCharacters ("-").getLastCharacters (7);
         REQUIRE (body.startsWithChar ('V'));
 
         seed::Parsed parsed;
@@ -168,7 +167,7 @@ TEST_CASE ("The checksum rejects most mistyped seeds", "[seed]")
 {
     // Every single-character substitution should be caught roughly seven times out of eight.
     const auto value = 0x12345678u;
-    const auto body = seed::toString (value).removeCharacters ("-").substring (2);
+    const auto body = seed::toString (value).removeCharacters ("-").getLastCharacters (7);
 
     int tried = 0, rejected = 0;
 

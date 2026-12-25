@@ -24,6 +24,7 @@ juce::var moduleOverrideToVar (const ModuleOverride& m)
     if (m.locked)   obj->setProperty ("locked",   true);
     if (m.removed)  obj->setProperty ("removed",  true);
     if (m.added)    obj->setProperty ("added",    true);
+    if (m.released) obj->setProperty ("released", true);
     if (m.bypassed) obj->setProperty ("bypassed", true);
     if (m.rerollCount != 0) obj->setProperty ("reroll", m.rerollCount);
 
@@ -74,7 +75,8 @@ ModuleOverride readModuleOverride (const juce::var& v)
     {
         m.locked   = readBool (*obj, "locked");
         m.removed  = readBool (*obj, "removed");
-        m.added    = readBool (*obj, "added");
+        m.added    = readBool (*obj, "added") || readBool (*obj, "restored");   // one thing since D-145
+        m.released = readBool (*obj, "released");
         m.bypassed = readBool (*obj, "bypassed");
         m.rerollCount = juce::jmax (0, static_cast<int> (obj->getProperty ("reroll")));
         m.place = juce::jlimit (0, 16, static_cast<int> (obj->getProperty ("place"))) - 1;
@@ -122,6 +124,8 @@ juce::String toJson (const ChainState& s)
     root->setProperty ("version",   ChainState::schemaVersion);
     root->setProperty ("seed",      s.seed);
     root->setProperty ("overrides", overridesToVar (s.overrides));
+    root->setProperty ("nextMode",  static_cast<int> (s.nextMode));
+    root->setProperty ("instantSpin", s.instantSpin);
 
     return juce::JSON::toString (juce::var (root), juce::JSON::FormatOptions().withSpacing (juce::JSON::Spacing::multiLine));
 }
@@ -152,6 +156,13 @@ ParseResult fromJson (const juce::String& json, ChainState& out)
     const auto seedVar = obj->getProperty ("seed");
     out.seed      = seedVar.isString() ? seedVar.toString() : defaults.seed;
     out.overrides = readOverrides (obj->getProperty ("overrides"));
+
+    // A chunk from before the style was its own choice (D-145): the seed's, which is what it was then.
+    seed::Parsed parsed;
+    const auto seedMode = seed::parse (out.seed, parsed) == seed::ParseResult::ok ? seed::modeOf (parsed.value) : defaults.nextMode;
+    const auto mode = obj->getProperty ("nextMode");
+    out.nextMode = mode.isInt() ? static_cast<Mode> (juce::jlimit (0, 3, static_cast<int> (mode))) : seedMode;
+    out.instantSpin = static_cast<bool> (obj->getProperty ("instantSpin"));
 
     // A version 1 chunk still carries amount, globalMix, inGain, outGain and width. They are deliberately
     // not read: the host owns those values now, and reading them here would fight whatever it restores

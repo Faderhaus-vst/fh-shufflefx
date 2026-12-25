@@ -227,6 +227,44 @@ void writeWav (const juce::File& file, const std::vector<float>& left, const std
 
 // Ten shuffles per mode, taken the way SHUFFLE takes them, rendered over the probe for the ear. The folder
 // comes from SHUFFLEFX_EXAMPLES_DIR.
+TEST_CASE ("Quality by number of reels", "[.quality-reels]")
+{
+    // D-145: long chains lose more to the check than short ones. What matters is the last column: how often
+    // SHUFFLE still ends on a chain that passes, for each number of reels.
+    quality::Checker checker;
+    quality::Pool pool;
+    const auto runs = juce::SystemStats::getEnvironmentVariable ("SHUFFLEFX_QUALITY_RUNS", "60").getIntValue();
+
+    for (const auto mode : { Mode::subtle, Mode::rhythmic, Mode::dirty, Mode::chaos })
+        for (int reels = RecipeGenerator::minReels; reels <= RecipeGenerator::maxReels; ++reels)
+        {
+            auto value = startFor (mode);
+
+            while (RecipeGenerator::reelCountOf (value) != reels)
+                value = seed::nextForShuffle (value);
+
+            const auto standing = RecipeGenerator::generate (value);
+            variety::History history;
+            int first = 0, after = 0, renders = 0;
+            auto raw = value;
+
+            for (int run = 0; run < runs; ++run)
+            {
+                do raw = seed::nextForShuffle (raw); while (RecipeGenerator::reelCountOf (raw) != reels);
+                first += checker.check (RecipeGenerator::generate (raw)).passed() ? 1 : 0;
+
+                int checks = 0;
+                value = quality::pickShuffle (value, history, Overrides {}, standing, pool, &checks);
+                renders += checks;
+                after += checker.check (RecipeGenerator::generate (value)).passed() ? 1 : 0;
+            }
+
+            std::printf ("%-9s %d reels: %3.0f %% pass at once, %3.0f %% after the check, %.1f renders\n", modeName (mode),
+                         reels, 100.0 * first / runs, 100.0 * after / runs, static_cast<double> (renders) / runs);
+            std::fflush (stdout);
+        }
+}
+
 TEST_CASE ("Example shuffles as audio files", "[.examples]")
 {
     const auto dir = juce::File (juce::SystemStats::getEnvironmentVariable ("SHUFFLEFX_EXAMPLES_DIR", {}));
@@ -337,4 +375,222 @@ TEST_CASE ("The quality check gives the same report for the same recipe, whateve
 
         second.check (RecipeGenerator::generate (seed::nextForShuffle (value + 17)));
     }
+}
+
+// How far a shuffle moves the sound, per mode and reel count (D-147). Prints percentiles of `changeDb`.
+TEST_CASE ("Quality change per mode and reel count", "[.quality-change]")
+{
+    quality::Pool pool;
+    const int runs = juce::SystemStats::getEnvironmentVariable ("SHUFFLEFX_QUALITY_RUNS", "24").getIntValue();
+
+    const auto onlyMode = juce::SystemStats::getEnvironmentVariable ("SHUFFLEFX_QUALITY_MODE", "-1").getIntValue();
+
+    Recipe neutral;
+    neutral.modules[static_cast<int> (ModuleId::glue)].active = true;
+    neutral.order[0] = static_cast<std::uint8_t> (ModuleId::glue);
+    neutral.orderLength = 1;
+    std::printf ("neutral %.2f\n", pool[0].check (neutral).changeDb);
+
+    for (auto mode : { Mode::subtle, Mode::rhythmic, Mode::dirty, Mode::chaos })
+    {
+        if (onlyMode >= 0 && static_cast<int> (mode) != onlyMode)
+            continue;
+
+        for (int count = RecipeGenerator::minReels; count <= RecipeGenerator::maxReels; ++count)
+        {
+            auto value = startFor (mode);
+
+            while (RecipeGenerator::reelCountOf (value) != count)
+                value = seed::nextForShuffle (value);
+
+            variety::History history;
+            std::vector<double> changes;
+            int renders = 0, misses = 0;
+
+            for (int run = 0; run < runs; ++run)
+            {
+                int checks = 0;
+                const auto standing = RecipeGenerator::generate (value);
+                value = quality::pickShuffle (value, history, Overrides {}, standing, pool, &checks);
+                const auto report = pool[0].check (RecipeGenerator::generate (value));
+                changes.push_back (report.changeDb);
+                misses += report.passed() ? 0 : 1;
+                if (! report.passed()) std::printf ("    miss %s %.2f level %.1f\n", quality::nameOf (report.problem), report.score, report.levelDb);
+                renders += checks;
+            }
+
+            std::sort (changes.begin(), changes.end());
+            std::printf ("%-9s %d  p10 %5.1f  median %5.1f  p90 %5.1f   renders %.1f  misses %d\n", modeName (mode), count,
+                         changes[changes.size() / 10], changes[changes.size() / 2], changes[changes.size() * 9 / 10],
+                         renders / static_cast<double> (runs), misses);
+            std::fflush (stdout);
+        }
+    }
+}
+
+
+namespace
+{
+
+/** The strongest a chain of one Distortion or the mildest one, for the change measure. */
+Recipe oneDistortion (std::uint16_t drive, std::uint16_t mix)
+{
+    Recipe r;
+    r.mode = Mode::dirty;
+    auto& module = r.modules[static_cast<int> (ModuleId::distortion)];
+    module.active = true;
+    module.params[1] = drive;
+    module.params[7] = mix;
+    r.modules[static_cast<int> (ModuleId::glue)].active = true;
+    r.order[0] = static_cast<std::uint8_t> (ModuleId::distortion);
+    r.order[1] = static_cast<std::uint8_t> (ModuleId::glue);
+    r.orderLength = 2;
+    return r;
+}
+
+} // namespace
+
+TEST_CASE ("The change measure rises with the effect and names a chain that does nothing", "[quality][strength]")
+{
+    quality::Checker checker;
+
+    Recipe neutral;
+    neutral.modules[static_cast<int> (ModuleId::glue)].active = true;
+    neutral.order[0] = static_cast<std::uint8_t> (ModuleId::glue);
+    neutral.orderLength = 1;
+
+    const auto untouched = checker.check (neutral);
+    CHECK (untouched.changeDb < 1.0);
+    CHECK (untouched.passed());    // no effect in the chain, nothing to be too mild
+
+    const auto mild = checker.check (oneDistortion (0, 0));
+    const auto strong = checker.check (oneDistortion (rangedSteps - 1, rangedSteps - 1));
+    INFO ("untouched " << untouched.changeDb << " mild " << mild.changeDb << " strong " << strong.changeDb);
+    CHECK (mild.changeDb > untouched.changeDb);
+    CHECK (strong.changeDb > mild.changeDb + 1.0);
+    CHECK (mild.problem == quality::Problem::tooMild);
+}
+
+TEST_CASE ("Outside Subtle every drawn effect has a floor", "[strength]")
+{
+    // Read as values, so a changed range cannot quietly lower them.
+    struct Floor { ModuleId module; int index; double atLeast; };
+    const Floor floors[] =
+    {
+        { ModuleId::character, 4, 0.60 }, { ModuleId::distortion, 7, 0.40 }, { ModuleId::modulation, 7, 0.44 },
+        { ModuleId::delay, 5, 0.25 },     { ModuleId::reverb, 5, 0.18 },     { ModuleId::pitch, 2, 0.45 },
+        { ModuleId::filter, 3, 0.39 },    { ModuleId::space, 3, 0.39 }
+    };
+
+    int seen[std::size (floors)] = {};
+
+    for (auto mode : { Mode::rhythmic, Mode::dirty, Mode::chaos })
+    {
+        auto value = startFor (mode);
+
+        for (int i = 0; i < 3000; ++i)
+        {
+            value = seed::nextForShuffle (value);
+
+            // Up to four modules: longer chains are mixed drier on purpose.
+            if (RecipeGenerator::reelCountOf (value) > 4)
+                continue;
+
+            const auto recipe = RecipeGenerator::generate (value);
+
+            for (size_t f = 0; f < std::size (floors); ++f)
+                if (recipe.isActive (floors[f].module) && ! (recipe.isActive (ModuleId::delay) && recipe.isActive (ModuleId::reverb)))
+                {
+                    // The pair damping may take 15 percent of the index off the later of two modules.
+                    INFO (seed::toString (value) << " " << info (floors[f].module).id << " " << floors[f].index);
+                    CHECK (paramValue (recipe, floors[f].module, floors[f].index) >= floors[f].atLeast);
+                    ++seen[f];
+                }
+        }
+    }
+
+    for (auto n : seen)
+        CHECK (n > 50);
+}
+
+TEST_CASE ("A shuffle changes the sound clearly, in every mode and at any length", "[quality][strength]")
+{
+    quality::Pool pool;
+
+    for (auto mode : { Mode::subtle, Mode::rhythmic, Mode::dirty, Mode::chaos })
+        for (int count : { 1, 4, 8 })
+        {
+            auto value = startFor (mode);
+
+            while (RecipeGenerator::reelCountOf (value) != count)
+                value = seed::nextForShuffle (value);
+
+            variety::History history;
+
+            for (int run = 0; run < 4; ++run)
+            {
+                const auto standing = RecipeGenerator::generate (value);
+                value = quality::pickShuffle (value, history, Overrides {}, standing, pool);
+                const auto report = pool[0].check (RecipeGenerator::generate (value));
+                const auto wanted = quality::Limits {}.minChangeDb[static_cast<int> (mode)] * (count == 1 ? 0.75 : 1.0);
+
+                INFO (seed::toString (value) << " " << quality::nameOf (report.problem) << " change " << report.changeDb);
+                CHECK (report.changeDb >= wanted);
+            }
+        }
+}
+
+TEST_CASE ("The picked shuffle does not depend on the number of threads", "[quality][strength]")
+{
+    quality::Pool one (1), three (3), four (4);
+
+    for (auto mode : { Mode::rhythmic, Mode::chaos })
+    {
+        const auto start = startFor (mode);
+        const auto standing = RecipeGenerator::generate (start);
+        variety::History a, b, c;
+
+        const auto first = quality::pickShuffle (start, a, Overrides {}, standing, one);
+        CHECK (first == quality::pickShuffle (start, b, Overrides {}, standing, three));
+        CHECK (first == quality::pickShuffle (start, c, Overrides {}, standing, four));
+    }
+}
+
+TEST_CASE ("SHUFFLE takes the strongest of the chains that pass", "[quality][strength]")
+{
+    quality::Pool pool;
+    auto value = startFor (Mode::chaos);
+
+    while (RecipeGenerator::reelCountOf (value) != 4)
+        value = seed::nextForShuffle (value);
+
+    // What the walk offers on average, faults left out, against what is taken from it.
+    double offered = 0.0, taken = 0.0;
+    int offers = 0;
+
+    for (auto candidate = value; offers < 24;)
+    {
+        candidate = seed::nextForShuffle (candidate);
+
+        if (RecipeGenerator::reelCountOf (candidate) != 4)
+            continue;
+
+        if (const auto report = pool[0].check (RecipeGenerator::generate (candidate)); report.passed())
+        {
+            offered += report.changeDb;
+            ++offers;
+        }
+    }
+
+    variety::History history;
+    constexpr int runs = 10;
+
+    for (int run = 0; run < runs; ++run)
+    {
+        value = quality::pickShuffle (value, history, Overrides {}, RecipeGenerator::generate (value), pool);
+        taken += pool[0].check (RecipeGenerator::generate (value)).changeDb;
+    }
+
+    INFO ("offered " << offered / offers << ", taken " << taken / runs);
+    CHECK (taken / runs > offered / offers + 0.7);
 }

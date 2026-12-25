@@ -5654,3 +5654,134 @@ parallelen Renders.
 
 **Offen:** Hörtest der Archetypen und Sweet Spots; der Python-Spiegel (seit D-142); Zustand, der in der
 Engine ein `prepare` überlebt (nur gefunden, nicht gesucht).
+
+### D-144 · Entfernen lässt einen freien Platz; Zurückholen sperrt nicht · ENTSCHIEDEN 2026-12-22
+
+**Anlass (Nutzer):** "wenn man ein modul entfernt steht dort restore was ok ist aber der plus button um andere
+module hinzuzufügen verschwindet einfach. wenn man etwas restored sind diese ge auto locked was gefixt werden muss"
+
+**Ursachen:** (1) Die Rack-Grenze von fünf zählte entfernte Module mit. (2) Der Generator schloss ein entferntes
+Modul von der Auswahl aus, und sein Archetyp-Platz zog sofort einen Ersatz: die Kette blieb gleich lang, der
+Platz war wieder belegt. (3) ZURÜCKHOLEN rief `overrides::add`, und Hinzufügen ist ein implizites Lock.
+
+**Entscheidung:**
+1. Entfernte Module zählen nicht zur Rack-Grenze und gelten im Menü nicht als "in Kette".
+2. Ein entferntes Modul wird **nach** der Auswahl herausgenommen. Sein Platz bleibt leer, die Auswahl der anderen
+   ändert sich nicht (vgl. D-134 für das Hinzufügen). Seeds ohne Entfernung sind unberührt, die Golden-Dateien
+   und die Generator-Version bleiben. **Folge:** ein mit 0.4.0 gespeichertes Projekt, in dem ein Modul entfernt
+   ist, verliert den damals nachgezogenen Ersatz.
+3. `overrides::restore` nimmt die Entfernung zurück, ohne Lock. Würde der Seed das Modul allein nicht ziehen (von
+   Hand hinzugefügt oder durch ein Lock gehalten), trägt es `restored`: es ist da, und der nächste Shuffle lässt
+   es los. Im Seed-String steht es als hinzugefügt, weil das Format dafür nur ein Bit hat.
+4. Zurückholen geht auch bei voller Kette; das Rack zeigt dann Streifen (12.4). Reicht der Platz nicht für alle
+   entfernten Einschübe, werden die letzten nicht gezeigt; im Menü sind sie weiter wählbar.
+
+### D-145 · Slot Machine: eine Walze pro Modul, 1 bis 8, und die neue Oberfläche · ENTSCHIEDEN 2026-12-22
+
+**Anlass (Nutzer):** "ich möchte das das komplette desing aussieht wie bei einer slot maschine im 3d look"; bis
+zu acht Module; "das erst dann auch für diese gespinnt wird das heißt am besten sieht man gelichzeitig immer nur
+soviele module wie man hat"; Hebel rechts als langer Spin, Shuffle-Taste als INSTANT; an den Rändern Bilder "wie
+bei casino maschinen". Freigegeben ist die rote Variante des Entwurfs.
+
+**Entscheidung, Kern (Generator-Version 9, Delta-Format 4):**
+1. **Ein Seed zieht 1 bis 8 Module, gleich verteilt** (`RecipeGenerator::reelCountOf`). Die Anzahl wird genau
+   eingehalten. Sie ersetzt Zielanzahl (D-49) und Budget (D-05); `limitsFor` ist entfallen.
+2. **SHUFFLE behält die Anzahl.** Es prüft nur Seeds, die so viele Module ziehen, wie Walzen stehen. So bleibt ein
+   Seed eine vollständige Beschreibung, und ein Spin verliert oder gewinnt keine Walze.
+3. **Hinzugefügt ist nicht gesperrt.** Ein eingesetztes oder zurückgeholtes Modul steht als letzte Walze vor
+   Glue und dreht beim nächsten Spin mit. `restored` ist in `added` aufgegangen. Das hebt D-134 (implizites Lock) auf.
+4. **Loslassen ändert nichts am Klang.** Ein losgelassenes Modul spielt bis zum nächsten Spin weiter (`released`).
+5. **Der Stil gilt für den nächsten Spin** (`ChainState::nextMode`), nicht mehr für die Kette, die steht.
+6. **Lange Ketten werden trockener gemischt:** ab dem fünften Modul sinkt jeder gewürfelte Mix, bis 0,65 bei acht
+   (`applyCrowding`). Ein Handgriff am Regler erreicht weiter alles.
+7. **Delta-Format 4:** Platz für acht Walzen mit allen Werten; Format 3 schnitt nach 63 Werten still ab. Welche
+   Module dazu- oder wegkommen, liest der Encoder aus der Kette statt aus den Markierungen. Alte Formate werden gelesen.
+8. **RANDOM** im Menü zieht nach den Gewichten des Stils (`suggestModule`), gehasht wie alles andere.
+
+**Entscheidung, Oberfläche (ersetzt D-133):** siehe DESIGN 12. Vorgerenderte 3D-Bilder statt gezeichneter
+Platten; Blatt 1414 x 820, das Fenster skaliert es als Ganzes. Die Bilder werden je Bildschirmskala einmal
+heruntergemittelt, weil der Renderer beim Verkleinern Pixel auslässt. Archivo entfällt, DSEG14 (OFL) kommt für
+die Ziffern dazu. Links und rechts der Walzen füllen Leuchttafeln mit den Modul-Symbolen der Walzen den Platz, bis fünf Walzen (zuerst Casinobilder; der
+Nutzer: "sollten vlt auch die aus der slot mashine sein").
+
+**Nachtrag 2026-12-23, INSTANT ist ein Schalter.** Der Nutzer: "wenn man instant shuffle drückt soll das einfach nur
+aktiv sein nicht selber der button sein der button bleibt der hebel." Die Taste löst nichts mehr aus und heißt nie
+mehr STOP; sie sagt, ob der Hebel kurz oder lang dreht (DESIGN 12.2). Der Zustand steht als `instantSpin` im
+Projekt-Chunk und fehlt im Vergleich von `ChainState`, damit Undo ihn nicht anfasst.
+
+**Nachtrag 2026-12-23, der Hebel löst sofort aus.** Der Nutzer: "wenn ich den hebel schnell drücke dann soll auch der
+shuffle sofort da sein". Ein Klick wartete bisher, bis der Hebel unten war (0,3 s), ein leicht verrutschter Klick tat
+nichts, und während eines Spins war der Hebel tot. Jetzt gilt DESIGN 12.2.
+Offen: `shuffle()` selbst rechnet auf dem PC des Nutzers 340 bis 480 ms (fünf Walzen, zwölf Läufe), wegen der Klangprüfung
+(D-143), und so lange steht das Bild. Gelöst mit D-146.
+Dabei gefunden: die Bewegungsunschärfe der Walzen maß immer ab dem Start des Spins statt ab dem letzten Bild.
+
+**Gemessen:** Klangprüfung, alle Stile, 1 bis 8 Module, je fünf Läufe: nach der Prüfung besteht jeder Shuffle, im
+Mittel vier Renderings pro Shuffle. Ohne Prüfung bestehen bei 6 bis 8 Modulen 20 bis 100 % sofort.
+
+**Folgen:** Seeds vor Version 9 rendern nach den neuen Regeln (D-74, D-141). `check_golden.py` ist seit D-142
+nicht nachgezogen und bleibt rot; die C++-Golden-Dateien sind neu erzeugt.
+
+**Tests:** `ReelCountTests.cpp`, `MachineGuiTests.cpp` (ersetzt `RackGuiTests.cpp`), dazu angepasste Fälle.
+Bilder für `docs/screenshots` erzeugt das Ziel `ShuffleFX_screenshots`.
+
+### D-146 · Der nächste Shuffle wird vorausgerechnet · ENTSCHIEDEN 2026-12-23
+
+**Anlass (Nutzer):** "wenn ich den hebel schnell drücke dann soll auch der shuffle sofort da sein". Nach D-145 wartete
+ein Klick noch auf die Klangprüfung (D-143), auf dem Message-Thread.
+
+**Entscheidung:**
+1. **`NextShuffle` rechnet `pickShuffle` auf einem eigenen Thread.** Das geht, weil die Auswahl eine reine Funktion ihrer
+   Frage ist: Seed mit Stil, zuletzt Gehörtes, was der Shuffle behält, stehendes Rezept. Die Antwort zählt nur, solange
+   die Frage exakt dieselbe ist. Ergebnis und Prüfung sind bitgleich, nur der Zeitpunkt ist ein anderer.
+2. **Vorbereitet wird nur bei offenem Editor,** leise (ein Thread, niedrige Priorität, ein Kandidat nach dem anderen),
+   wenn 300 ms Ruhe war; nach einem Shuffle sofort. AMOUNT und Griffe an freien Walzen ändern die Frage nicht.
+3. **Ist beim Klick nichts bereit, drehen die Walzen trotzdem los** (`SlotMachine::spinBlind`), gerechnet wird mit normaler
+   Priorität auf bis zu vier Threads. Kommt die Antwort, übernimmt der geplante Spin die Trommeln, wo sie sind.
+4. **Klicks, bevor der Shuffle da ist, sind ein Shuffle.** Ein Wechsel von Stil oder HOLD zählt noch für ihn; Seed laden,
+   Undo und Projekt laden verwerfen ihn, der Editor beim Schließen auch.
+5. **Vorbereitet ist nicht gespielt:** weder Verlauf noch Undo noch Variantenliste erfahren davon.
+6. **Tests und Werkzeuge bekommen eigene Dateien** für Verlauf und Favoriten (zweiter Konstruktor). Das Bildwerkzeug
+   schrieb bisher in den Verlauf des Nutzers.
+
+**Verworfen:** nur asynchron rechnen, ohne Vorbereitung. Die Walzen drehten sofort, der Klang käme weiter zu spät.
+
+**Gemessen** (PC des Nutzers, fünf Walzen, zwölf Läufe, ein Lauf des Tests `[.shuffle-timing]`): Klick vorbereitet 2 bis 5 ms bis
+zum neuen Klang; unvorbereitet kehrt der Klick in unter 0,1 ms zurück, der Klang kommt nach 150 bis 410 ms. Eine
+Vorbereitung kostet einen Kern 0,1 bis 0,6 s Rechenzeit.
+
+**Tests:** `NextShuffleTests.cpp`, `tests/plugin/ShuffleTests.cpp` (neues Ziel `ShuffleFX_plugin_tests`, mit echtem Prozessor
+und Editor), dazu die blinden Walzen in `MachineGuiTests.cpp`.
+
+### D-147 · Ein Shuffle verwandelt den Klang: Stärke-Fenster und Mindestveränderung · ENTSCHIEDEN 2026-12-25
+
+**Anlass (Nutzer):** die Effekte sollen "den sound besonders stark" verändern: rhythmisch, zerhackt, deutlich hörbar.
+
+**Ursache:** die Sweet Spots und Abschläge aus D-143 und D-145 hielten jede Kette sicher und damit leise: Grain-Mix
+mal 0,65, in Chaos jeder Mix mal 0,8, Distortion höchstens 55 % und Pitch höchstens 60 % nass, 30 % aller Pitch-Module
+ohne Verschiebung, Time nur am Taktende und oft nur jeden zweiten oder vierten Takt.
+
+**Maß:** `changeDb` in der Klangprüfung (DESIGN 7.2a). Die unberührte Probe misst 0,65.
+
+**Entscheidung (Generator-Version 10):** DESIGN 7.2a. Subtle bleibt der milde Modus, ist aber auch hörbarer.
+Welche Modi stärker werden sollen, hat der Nutzer offengelassen; diese Lesart steht zum Hörtest.
+
+**Gemessen** (Median von `changeDb`, geprüfte Shuffles, vorher 24 und nachher 14 je Feld):
+
+| Module | Subtle | Rhythmic | Dirty | Chaos |
+|---|---|---|---|---|
+| 1 | 2,6 → 4,7 | 3,7 → 6,3 | 2,8 → 7,4 | 3,1 → 8,8 |
+| 4 | 6,6 → 7,1 | 6,4 → 10,3 | 7,2 → 11,1 | 8,2 → 12,3 |
+| 8 | 8,2 → 8,0 | 7,9 → 10,7 | 9,1 → 12,6 | 8,4 → 11,9 |
+
+Alle 448 Shuffles bestanden die Klangprüfung (Pegel, Clipping, Rückkopplung, Nachklang, Bass, Höhen, Härte).
+Im Mittel 4 bis 8 statt 4 bis 4,5 Renderings pro Shuffle.
+
+**Ranges** sind nur nach oben erweitert und nur bei Prozentwerten. Deren Editier-Bereich ist ohnehin 0 bis 100 %,
+Delta-Format und gespeicherte Handwerte bedeuten also dasselbe wie vorher.
+
+**Folgen:** Seeds älterer Versionen klingen nach den neuen Regeln, also stärker (D-74). Der Seed-Text ist mit
+"V10-" ein Zeichen länger.
+
+**Verworfen:** nur die Obergrenzen anheben (die schwachen Würfe blieben); das Autogain weiter als +6 dB heben (holt bei
+langen, stark schneidenden Ketten das Rauschen mit hoch).

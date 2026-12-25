@@ -10,8 +10,8 @@
 #include "core/OverrideRules.h"
 #include "core/RecipeGenerator.h"
 #include "core/SeedDelta.h"
-#include "gui/FooterBar.h"
 #include "gui/ModuleModel.h"
+#include "gui/SlotMachine.h"
 #include "gui/Theme.h"
 #include "i18n/PbI18n.h"
 #include "persist/Preset.h"
@@ -48,29 +48,29 @@ struct German
 
 TEST_CASE ("The panel speaks English by default and German when chosen", "[language]")
 {
-    gui::FooterBar footer;
-    footer.setHostInfo (48000.0, 252);
+    gui::MachineArt art;
+    gui::SlotMachine machine (art);
+    machine.setHostInfo (48000.0, 252);
 
     CHECK (pb::tr ("seed.load") == "LOAD");
-    CHECK (pb::tr ("header.unlockAll") == "UNLOCK ALL");
+    CHECK (pb::tr ("machine.releaseAll") == "RELEASE ALL");
     CHECK (gui::model::shapeName (0) == "RAMP DOWN");
-    CHECK (footer.rateText() == "48.0 kHz");
-    CHECK (footer.latencyText() == theme::utf8 ("LATENCY 252 SMP · 5.25 ms"));
+    CHECK (machine.getHostText() == "48.0 kHz");
+    CHECK (machine.getLatencyText() == "LATENCY 5.25 ms");
 
     {
         const German german;
+        machine.setHostInfo (48000.0, 252);
 
         CHECK (pb::tr ("seed.load") == "LADEN");
-        CHECK (pb::tr ("header.unlockAll") == theme::utf8 ("ALLE LÖSEN"));
+        CHECK (pb::tr ("machine.releaseAll") == theme::utf8 ("ALLE LÖSEN"));
         CHECK (gui::model::shapeName (0) == "RAMPE AB");
-        CHECK (footer.rateText() == "48,0 kHz");
-        CHECK (footer.latencyText() == theme::utf8 ("LATENZ 252 SMP · 5,25 ms"));
+        CHECK (machine.getHostText() == "48,0 kHz");
+        CHECK (machine.getLatencyText() == "LATENZ 5,25 ms");
 
-        // A class name with an umlaut, in capitals.
-        CHECK (theme::upper (pb::tr (theme::utf8 ("Höhe"))) == theme::utf8 ("HÖHE"));
+        // A word with an umlaut, in capitals.
+        CHECK (theme::upper (theme::utf8 ("Höhe")) == theme::utf8 ("HÖHE"));
     }
-
-    CHECK (pb::tr (theme::utf8 ("Höhe")) == "Pitch");
 
     // A key nobody wrote down comes back as it is, so a missing entry shows up as its key and not as nothing.
     CHECK (pb::tr ("no.such.key") == "no.such.key");
@@ -96,10 +96,10 @@ TEST_CASE ("The setting is the one all Faderhaus plugins share", "[language]")
     CHECK (pb::i18n::fromCode ("") == pb::Language::english);
 }
 
-TEST_CASE ("The panel has no language switch: the Faderhaus app chooses", "[language][footer]")
+TEST_CASE ("The panel has no language switch: the Faderhaus app chooses", "[language][machine]")
 {
-    // D-138: the choice lives in the Faderhaus app only. A click anywhere in the footer, where the EN / DE keys were,
-    // changes nothing and writes nothing. The settings file points at a scratch file for the length of the
+    // D-138: the choice lives in the Faderhaus app only. A click anywhere on the machine changes no
+    // language and writes nothing. The settings file points at a scratch file for the length of the
     // case, so even a switch that came back could not touch the user's own.
     const auto scratch = juce::File::createTempFile (".json");
     const auto before = juce::SystemStats::getEnvironmentVariable ("PB_SETTINGS_FILE", {});
@@ -113,26 +113,22 @@ TEST_CASE ("The panel has no language switch: the Faderhaus app chooses", "[lang
     };
     point (scratch.getFullPathName());
 
-    gui::FooterBar footer;
-    footer.setSize (960, 26);
-    footer.setChain (RecipeGenerator::generate (0x5EED1234u), Overrides {});
-    footer.setHostInfo (48000.0, 252);
+    gui::MachineArt art;
+    gui::SlotMachine machine (art);
+    const auto recipe = RecipeGenerator::generate (0x5EED1234u);
+    machine.setChain (recipe, recipe, nullptr, 1.0);
+    machine.setHostInfo (48000.0, 252);
 
-    juce::Image image (juce::Image::ARGB, footer.getWidth(), footer.getHeight(), true);
-    {
-        juce::Graphics g (image);
-        footer.paintEntireComponent (g, false);
-    }
-
-    for (int x = 0; x < footer.getWidth(); x += 2)
-    {
-        const juce::Point<float> at (static_cast<float> (x), 13.0f);
-        const juce::MouseEvent event (juce::Desktop::getInstance().getMainMouseSource(), at, juce::ModifierKeys(),
-                                      1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &footer, &footer, juce::Time(), at, juce::Time(),
-                                      1, false);
-        footer.mouseDown (event);
-        footer.mouseUp (event);
-    }
+    for (int y = 4; y < machine.getHeight(); y += 8)
+        for (int x = 4; x < machine.getWidth(); x += 8)
+        {
+            const juce::Point<float> at (static_cast<float> (x), static_cast<float> (y));
+            const juce::MouseEvent event (juce::Desktop::getInstance().getMainMouseSource(), at, juce::ModifierKeys(),
+                                          1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &machine, &machine, juce::Time(), at, juce::Time(),
+                                          1, false);
+            machine.mouseDown (event);
+            machine.mouseUp (event);
+        }
 
     const auto language = pb::i18n::current();
     const auto written = scratch.existsAsFile();
@@ -157,7 +153,7 @@ TEST_CASE ("Seeds and presets do not depend on the language", "[language][preset
     REQUIRE (module != ModuleId::glue);
 
     Overrides stored;
-    overrides::toggleLock (stored, recipe, module);
+    overrides::toggleLock (stored, recipe, recipe, module);
     overrides::setParam (stored, module, paramTable (module).specs[1].name, 0.25);
 
     persist::Preset preset;

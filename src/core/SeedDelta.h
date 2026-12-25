@@ -41,10 +41,14 @@ Range editRange (const Recipe& recipe, ModuleId module, int index) noexcept;
 
 /** This document's version, written into every delta. Version 2 (D-134): the rate lists grew from eight to
     eleven options. Version 3 (D-135): filter type, delay time and modulation rate grew by options set by
-    hand. Older deltas are still read, each over the lists of its own time. */
-inline constexpr int formatVersion = 3;
+    hand. Version 4 (D-145): room for eight reels with every value changed, and the slot count of Time. Older
+    deltas are still read, each over the lists and widths of its own time. */
+inline constexpr int formatVersion = 4;
 
-/** The delta body, without the leading `*`. Empty when there is nothing to say. */
+/** The delta body, without the leading `*`. Empty when there is nothing to say.
+
+    `generated` is the chain as it stands: generated under `overrides::locksFor` and put in order. Which
+    modules were added or taken out is read from it, against what the seed alone draws (D-145). */
 juce::String encode (const Recipe& generated, const Overrides& stored, int asVersion = formatVersion);
 
 /** Reads a delta body onto `out`, which must already carry the structure section's effect - see

@@ -222,3 +222,9 @@ bewegt hat:
 |---|---|---|
 | A | Maske weggelassen, `subSeed (seed, …)` wie in Version 3 | `[golden]` rot |
 | B | Pitch-Spalte der Modulgewichte auf 0 — die stille Nullfüllung, vor der der Kommentar in `RecipeGenerator.cpp` warnt | `[golden]` rot |
+
+## Version 8 → 9 (D-145, 2026-12-22)
+
+Anzahl 1 bis 8 statt Zielanzahl und Budget, Mix-Absenkung ab fünf Modulen. Jedes Rezept ändert sich;
+`recipes_v1.json` und `hashes_v1.json` sind neu erzeugt. Der Python-Spiegel wurde nur in der Versionsnummer
+nachgezogen: er ist seit D-142 rot und bleibt es.

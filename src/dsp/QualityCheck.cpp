@@ -5,7 +5,10 @@
 #include "core/Seed.h"
 #include "dsp/ShuffleEngine.h"
 
+#include <juce_dsp/juce_dsp.h>
+
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <future>
 
@@ -264,10 +267,89 @@ std::vector<float> buildProbe()
     return out;
 }
 
+// --- how much a chain changes the sound (D-147) ---------------------------------------------------------
+
+constexpr int changeOrder = 10;                         // 1024 points, 46 ms at the probe's rate
+constexpr int changeSize = 1 << changeOrder;
+constexpr int changeHop = changeSize / 2;
+constexpr int changeBands = 20;                         // log spaced from 60 Hz to 10 kHz
+constexpr double changeFloorDb = -50.0;                 // below the loudest cell; quieter is silence
+
+using ChangeMap = std::vector<std::array<double, changeBands>>;
+
+/** Band levels in dB per frame over [from, to), relative to the mean power of the whole and floored. */
+ChangeMap changeMapOf (const float* mono, int from, int to)
+{
+    static const auto edges = []
+    {
+        std::array<int, changeBands + 1> e {};
+
+        for (int b = 0; b <= changeBands; ++b)
+        {
+            const auto hz = 60.0 * std::pow (10000.0 / 60.0, static_cast<double> (b) / changeBands);
+            e[static_cast<size_t> (b)] = static_cast<int> (std::lround (hz * changeSize / probeSampleRate));
+        }
+
+        // The lowest bands are narrower than a bin: each gets at least one of its own.
+        for (size_t b = 1; b < e.size(); ++b)
+            e[b] = std::max (e[b], e[b - 1] + 1);
+
+        return e;
+    }();
+
+    juce::dsp::FFT fft (changeOrder);
+    juce::dsp::WindowingFunction<float> window (static_cast<size_t> (changeSize), juce::dsp::WindowingFunction<float>::hann, false);
+    std::vector<float> scratch (static_cast<size_t> (changeSize) * 2);
+    ChangeMap map;
+    double sum = 0.0;
+
+    for (int start = from; start + changeSize <= to; start += changeHop)
+    {
+        std::fill (scratch.begin(), scratch.end(), 0.0f);
+        std::copy (mono + start, mono + start + changeSize, scratch.begin());
+        window.multiplyWithWindowingTable (scratch.data(), static_cast<size_t> (changeSize));
+        fft.performFrequencyOnlyForwardTransform (scratch.data(), true);
+
+        auto& frame = map.emplace_back();
+
+        for (size_t b = 0; b < frame.size(); ++b)
+        {
+            double power = 0.0;
+
+            for (int bin = edges[b]; bin < edges[b + 1]; ++bin)
+                power += static_cast<double> (scratch[static_cast<size_t> (bin)]) * scratch[static_cast<size_t> (bin)];
+
+            frame[b] = power / (edges[b + 1] - edges[b]);
+            sum += frame[b];
+        }
+    }
+
+    const auto mean = sum / std::max<double> (1.0, static_cast<double> (map.size()) * changeBands) + 1.0e-20;
+
+    for (auto& frame : map)
+        for (auto& cell : frame)
+            cell = std::max (changeFloorDb, 10.0 * std::log10 (cell / mean + 1.0e-20));
+
+    return map;
+}
+
+double changeBetween (const ChangeMap& dry, const ChangeMap& wet)
+{
+    double sum = 0.0;
+    int cells = 0;
+
+    for (size_t f = 0; f < std::min (dry.size(), wet.size()); ++f)
+        for (size_t b = 0; b < dry[f].size(); ++b, ++cells)
+            sum += std::abs (wet[f][b] - dry[f][b]);
+
+    return cells > 0 ? sum / cells : 0.0;
+}
+
 struct DryReference
 {
     double levelDb = 0.0;
     Balance balance;
+    ChangeMap change;
 };
 
 const DryReference& dryReference()
@@ -279,6 +361,7 @@ const DryReference& dryReference()
         const auto weighted = kWeighted (p);
         r.levelDb = rmsDb (weighted.data(), at (1.0), signalSamples());
         r.balance = balanceOf (p.data(), at (1.0), signalSamples());
+        r.change = changeMapOf (p.data(), at (1.0), signalSamples());
         return r;
     }();
 
@@ -302,6 +385,7 @@ const char* nameOf (Problem p) noexcept
         case Problem::dull:      return "dull";
         case Problem::harsh:     return "harsh";
         case Problem::boomy:     return "boomy";
+        case Problem::tooMild:   return "too mild";
     }
 
     return "?";
@@ -316,7 +400,7 @@ const std::vector<float>& probe()
 Checker::Checker() : engine (std::make_unique<ShuffleEngine>()) {}
 Checker::~Checker() = default;
 
-Report Checker::check (const Recipe& recipe)
+Report Checker::check (const Recipe& recipe, const std::atomic<bool>* abandon)
 {
     const auto& input = probe();
     const auto n = static_cast<int> (input.size());
@@ -344,6 +428,9 @@ Report Checker::check (const Recipe& recipe)
 
     for (int position = 0; position < n; position += blockSize)
     {
+        if (abandon != nullptr && abandon->load())
+            return {};
+
         const auto count = std::min (blockSize, n - position);
         buffer.setSize (2, count, false, false, true);
 
@@ -406,6 +493,10 @@ Report Checker::check (const Recipe& recipe)
     report.highDb = wet.high - dry.balance.high;
     report.harshDb = wet.harsh - dry.balance.harsh;
 
+    // Per side rather than on the sum: a chain that only moves in the stereo field changes both sides.
+    report.changeDb = 0.5 * (changeBetween (dry.change, changeMapOf (left.data(), at (1.0), end))
+                             + changeBetween (dry.change, changeMapOf (right.data(), at (1.0), end)));
+
     // Every threshold adds how far it was missed; the first one in this order names the problem.
     const auto& L = limits;
     const auto over = [&report] (bool failed, double by, Problem p)
@@ -434,6 +525,11 @@ Report Checker::check (const Recipe& recipe)
     over (report.harshDb > L.maxHarshGainDb, report.harshDb - L.maxHarshGainDb, Problem::harsh);
     over (report.lowDb > L.maxBoomGainDb, report.lowDb - L.maxBoomGainDb, Problem::boomy);
 
+    // Last, so that a real fault names itself first: a chain that leaves the sound about as it was (D-147).
+    const auto effects = recipe.orderLength - (recipe.isActive (ModuleId::glue) ? 1 : 0);
+    const auto wantedChange = L.minChangeDb[static_cast<int> (recipe.mode) & 3] * (effects == 1 ? L.oneEffectShare : 1.0);
+    over (effects > 0 && report.changeDb < wantedChange, wantedChange - report.changeDb, Problem::tooMild);
+
     return report;
 }
 
@@ -453,10 +549,10 @@ Recipe effectiveFor (std::uint32_t candidate, const Overrides& kept, const Recip
     return effective;
 }
 
-Pool::Pool()
-{
-    const auto threads = juce::jlimit (1, 4, juce::SystemStats::getNumCpus());
+int Pool::defaultSize() { return juce::jlimit (1, 4, juce::SystemStats::getNumCpus()); }
 
+Pool::Pool (int threads)
+{
     for (int i = 0; i < threads; ++i)
         checkers.push_back (std::make_unique<Checker>());
 }
@@ -464,7 +560,8 @@ Pool::Pool()
 Pool::~Pool() = default;
 
 std::uint32_t pickShuffle (std::uint32_t current, variety::History& history, const Overrides& kept,
-                           const Recipe& standing, Pool& pool, int* checks)
+                           const Recipe& standing, Pool& pool, int* checks,
+                           const std::atomic<bool>* abandon)
 {
     const auto fingerprintFor = [] (std::uint32_t candidate) { return variety::of (RecipeGenerator::generate (candidate)); };
 
@@ -477,6 +574,7 @@ std::uint32_t pickShuffle (std::uint32_t current, variety::History& history, con
         std::uint32_t value;
         variety::Fingerprint print;
         double score;
+        double change = 0.0;
     };
 
     // In walk order: first every candidate new enough, then - only if none of those sounds right - the
@@ -486,10 +584,23 @@ std::uint32_t pickShuffle (std::uint32_t current, variety::History& history, con
     std::vector<double> staleDistance;
     auto candidate = current;
 
+    // Only seeds with as many modules as stand now (D-145). One in eight has them, so the walk is about
+    // eight times as long; drawing the count is one hash.
+    const auto wanted = juce::jlimit (RecipeGenerator::minReels, RecipeGenerator::maxReels,
+                                      standing.orderLength - (standing.isActive (ModuleId::glue) ? 1 : 0));
+
     for (int attempt = 0; attempt < variety::maxCandidates * 2
                           && static_cast<int> (fresh.size()) < maxChecksPerShuffle; ++attempt)
     {
-        candidate = seed::nextForShuffle (candidate);
+        // The bound is for a walk that runs into a short cycle; it never gets near it otherwise.
+        for (int step = 0; step < 4096; ++step)
+        {
+            candidate = seed::nextForShuffle (candidate);
+
+            if (RecipeGenerator::reelCountOf (candidate) == wanted)
+                break;
+        }
+
         const auto print = fingerprintFor (candidate);
         const auto d = history.nearest (print);
 
@@ -516,41 +627,61 @@ std::uint32_t pickShuffle (std::uint32_t current, variety::History& history, con
         if (static_cast<int> (queue.size()) < maxChecksPerShuffle)
             queue.push_back (c);
 
-    // The renders, a batch at a time. The first passing candidate in queue order wins, so the result is the
-    // same with one thread or four.
+    // The renders, a group at a time. Within a group the size never depends on the machine: a pool with fewer
+    // threads takes several rounds over it, so the result is the same with one thread or four.
     int used = 0;
+    const auto strongest = seed::modeOf (current) != Mode::subtle;
 
-    for (size_t start = 0; start < queue.size(); start += static_cast<size_t> (pool.size()))
+    const auto where = pool.size() > 1 ? std::launch::async : std::launch::deferred;
+
+    for (size_t start = 0; start < queue.size(); start += candidatesPerGroup)
     {
-        const auto end = std::min (queue.size(), start + static_cast<size_t> (pool.size()));
-        std::vector<std::future<double>> running;
+        const auto end = std::min (queue.size(), start + candidatesPerGroup);
 
-        for (auto i = start; i < end; ++i)
+        for (auto round = start; round < end; round += static_cast<size_t> (pool.size()))
         {
-            auto& checker = pool[static_cast<int> (i - start)];
-            const auto value = queue[i].value;
+            const auto roundEnd = std::min (end, round + static_cast<size_t> (pool.size()));
+            std::vector<std::future<Report>> running;
 
-            running.push_back (std::async (std::launch::async, [&checker, value, &kept, &standing]
+            for (auto i = round; i < roundEnd; ++i)
             {
-                return checker.check (effectiveFor (value, kept, standing)).score;
-            }));
+                auto& checker = pool[static_cast<int> (i - round)];
+                const auto value = queue[i].value;
+
+                running.push_back (std::async (where, [&checker, value, &kept, &standing, abandon]
+                {
+                    return checker.check (effectiveFor (value, kept, standing), abandon);
+                }));
+            }
+
+            for (auto i = round; i < roundEnd; ++i)
+            {
+                const auto report = running[i - round].get();
+                queue[i].score = report.score;
+                queue[i].change = report.changeDb;
+            }
         }
 
-        for (auto i = start; i < end; ++i)
-            queue[i].score = running[i - start].get();
+        // An abandoned render reports nothing, and nothing looks like a pass.
+        if (abandon != nullptr && abandon->load())
+            return current;
 
         used += static_cast<int> (end - start);
 
-        for (auto i = start; i < end; ++i)
-        {
-            if (queue[i].score <= 0.0)
-            {
-                if (checks != nullptr)
-                    *checks = used;
+        // Of the ones that pass, the one that changes the sound most (D-147); in Subtle simply the first.
+        const Candidate* winner = nullptr;
 
-                history.add (queue[i].print);
-                return queue[i].value;
-            }
+        for (auto i = start; i < end; ++i)
+            if (queue[i].score <= 0.0 && (winner == nullptr || (strongest && queue[i].change > winner->change)))
+                winner = &queue[i];
+
+        if (winner != nullptr)
+        {
+            if (checks != nullptr)
+                *checks = used;
+
+            history.add (winner->print);
+            return winner->value;
         }
     }
 

@@ -19,31 +19,15 @@ namespace shufflefx::overrides
     position the user can have meant. */
 RecipeGenerator::Locks locksFor (const Overrides& stored, const Recipe& previous);
 
-/** The overrides that survive a shuffle (DESIGN.md 10.2).
-
-    Three rules, and each of them is a line in that table:
-
-    - **Bypass is not an override.** It is project state and it is cleared (D-29.4).
-    - **Edited parameters lapse unless the module is locked.** The table says an unlocked module is rolled
-      again and its override falls away; keeping the values would make the shuffle a half shuffle.
-    - **Removed lapses** (D-142): taking a module out holds for the result in front of the user, and the
-      next shuffle may draw it again.
-    - **The dragged order lapses** (D-142): the unlocked modules are ordered anew; a locked module keeps
-      the place its lock holds, which a drag updates.
-    - Locks and added modules are what the user asked to keep, and they stay. */
+/** The overrides that survive a shuffle (DESIGN.md 10.2, D-145): the held modules, with their values and
+    their places, and nothing else. Bypass, hand-set values on other modules, removals, modules put in by
+    hand, released holds and the dragged order all belong to the result in front of the user. The **number**
+    of modules survives as well, but it is not an override: SHUFFLE only takes seeds that draw as many. */
 Overrides afterShuffle (const Overrides& stored);
 
-/** What SHUFFLE does to the overrides: `afterShuffle`, after first writing the current values of every
-    module that was added by hand and not yet locked into its override. An added module carries the automatic
-    lock, and a lock holds the sound, not only the name (D-134). `effective` is the recipe that plays now. */
-Overrides forShuffle (const Overrides& stored, const Recipe& effective);
-
 /** What loading a seed string does to the overrides (D-140): the pasted seed brings its own edits, and
-    **what the user holds stays held**, exactly as through a shuffle. A locked, added or removed module keeps
-    its override - values, place and all - whatever the seed says about it; a hand-dragged order stays
-    unless the seed brings one. Everything else comes from `loaded`. Without a lock this is `loaded`, apart
-    from a dragged order. `effective` is the recipe that plays now. */
-Overrides forSeedLoad (const Overrides& stored, const Recipe& effective, const Overrides& loaded);
+    **what the user holds stays held**, exactly as through a shuffle. */
+Overrides forSeedLoad (const Overrides& stored, const Overrides& loaded);
 
 /** Whether a locked module ended up where it asked to be (DESIGN.md 8, D-113).
 
@@ -61,16 +45,18 @@ bool lockWasHonoured (const Overrides& stored, const Recipe& previous, const Rec
     the next shuffle may draw it again (D-142). Any lock on it goes with it. */
 void remove (Overrides& stored, ModuleId module);
 
-/** Puts a module in, with the values its sub-seed holds. An implicit lock as well. */
-void add (Overrides& stored, ModuleId module);
+/** Puts a module in as the last one before Glue, with the values its sub-seed holds (D-145). For this
+    result, and not a lock. `current` is the chain as it stands. */
+void add (Overrides& stored, const Recipe& current, ModuleId module);
 
 /** Turns the lock on or off.
 
     **Locking writes the module's current values into the override** (DESIGN.md 10.2). Without that the
     lock would keep the module in the chain and let the next shuffle give it different values - a padlock
-    that holds the name and not the sound. Unlocking drops them again: they were only ever there to serve
-    the lock, and keeping them would silently turn a lock into a permanent edit. */
-void toggleLock (Overrides& stored, const Recipe& current, ModuleId module);
+    that holds the name and not the sound. **Unlocking changes nothing that is heard** (D-145): after a spin
+    the seed knows nothing of the module that was held, and dropping it on the spot put another one in its
+    place. It stays until the next shuffle, marked `released`. */
+void toggleLock (Overrides& stored, const Recipe& rolled, const Recipe& effective, ModuleId module);
 
 /** Writes a module's current values into the override, which is what a lock needs to hold the sound.
 
@@ -83,7 +69,7 @@ void toggleLock (Overrides& stored, const Recipe& current, ModuleId module);
     nothing at all and the next shuffle rolled its slots again under an intact padlock. */
 void captureValues (Overrides& stored, const Recipe& current, ModuleId module);
 
-/** Makes every lock hold everything: fills in whatever a locked or added module does not carry yet.
+/** Makes every lock hold everything: fills in whatever a locked module does not carry yet.
 
     A lock is a promise about the whole module - type, mode, choices, slots, rate - and it has to hold
     whatever happens next: a shuffle, a mode change, a pasted seed. So the values are written down while
@@ -91,9 +77,15 @@ void captureValues (Overrides& stored, const Recipe& current, ModuleId module);
     stored stay as they are. Returns true when something was added. */
 bool holdLocks (Overrides& stored, const Recipe& rolled, const Recipe& effective);
 
-/** Whether the module shows a padlock, and whether it is the dimmed implicit kind (DESIGN.md 10.2). */
+/** Takes a removal back (D-144). The module returns **unlocked**: restoring is an undo of the removal, not a
+    decision to keep it through the next shuffle.
+
+    A module the seed draws needs nothing for that. One it does not draw - it had been added by hand, or
+    held by a lock through a shuffle - is marked `added`, so that it is really there again. */
+void restore (Overrides& stored, std::uint32_t seed, const Recipe& current, ModuleId module);
+
+/** Whether the module is on hold. */
 bool isLocked (const Overrides& stored, ModuleId module);
-bool isImplicitLock (const Overrides& stored, ModuleId module);
 
 // --- the four things the panel does --------------------------------------------------------------------
 
@@ -143,17 +135,10 @@ void reorder (Overrides& stored, const Recipe& current, ModuleId module, int toI
     step than as a special case inside the ordering pass. */
 void applyOrder (Recipe& recipe, const Overrides& stored);
 
-/** Takes every lock off, explicit and implicit, and leaves the values alone (DESIGN.md 10.2).
+/** Takes every lock off. What is heard stays as it is, order included (D-145). */
+void unlockAll (Overrides& stored, const Recipe& rolled, const Recipe& effective);
 
-    The hand-dragged order goes with them (D-116): it is a hold against the rules from DESIGN 8, which is
-    exactly what the button promises to let go of.
-
-    Removing `added` and `removed` is what makes it *all* locks: those two are the implicit kind, and a
-    module that is only held in or out by one of them is free again afterwards. `params` and `bypassed`
-    stay - "Unlock all" says nothing about what anything sounds like. */
-void unlockAll (Overrides& stored);
-
-/** How many modules carry a lock of either kind. The header greys out "Unlock all" when this is zero. */
+/** How many modules are on hold. RELEASE ALL is greyed out when this is zero. */
 int lockedCount (const Overrides& stored);
 
 /** The recipe the engine gets: what the seed says, with what the user changed written into it.

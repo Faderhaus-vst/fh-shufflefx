@@ -62,7 +62,7 @@ Range paramRange (const Recipe& recipe, ModuleId module, int index) noexcept
     }
 
     if (module == ModuleId::delay && index == 5 && recipe.delayMixExtended)
-        return { 0.12, 0.45 };                   // D-12
+        return { 0.12, 0.65 };                   // D-12, D-147
 
     return { spec.minimum, spec.maximum };
 }

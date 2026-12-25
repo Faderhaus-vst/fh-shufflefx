@@ -30,10 +30,10 @@ const ModuleOverride& look (const Overrides& o, ModuleId module)
 
 } // namespace
 
-TEST_CASE ("Adding and removing are implicit locks", "[overrides]")
+TEST_CASE ("Adding and removing are not locks", "[overrides]")
 {
-    // DESIGN.md 10.2: a module the user added stays and is implicitly locked; one they removed stays out
-    // and is implicitly locked. Neither is an explicit lock, and both bind the generator the same way.
+    // D-145: both hold for the result in front of the user. They bind the generator for this seed, and
+    // neither asks for anything beyond it.
     Overrides stored;
     entryFor (stored, ModuleId::reverb).added = true;
     entryFor (stored, ModuleId::gate).removed = true;
@@ -42,8 +42,12 @@ TEST_CASE ("Adding and removing are implicit locks", "[overrides]")
     const auto locks = locksFor (stored, previous);
 
     CHECK (locks.added[static_cast<int> (ModuleId::reverb)]);
-    CHECK (locks.locked[static_cast<int> (ModuleId::reverb)]);
+    CHECK (! locks.locked[static_cast<int> (ModuleId::reverb)]);
     CHECK (locks.removed[static_cast<int> (ModuleId::gate)]);
+    CHECK (! isLocked (stored, ModuleId::reverb));
+    CHECK (! isLocked (stored, ModuleId::gate));
+    CHECK (lockedCount (stored) == 0);
+    CHECK (afterShuffle (stored) == Overrides {});
 }
 
 TEST_CASE ("A lock asks for the slot the module has now", "[overrides]")
@@ -103,8 +107,8 @@ TEST_CASE ("Edited values survive only under a lock", "[overrides]")
     INFO ("filter is locked, so its edit stays");
     CHECK (look (after, ModuleId::filter).params.count ("Cutoff") == 1);
 
-    INFO ("reverb was added by hand, which is an implicit lock, so its edit stays too");
-    CHECK (look (after, ModuleId::reverb).params.count ("Size") == 1);
+    INFO ("reverb was added by hand and is not on hold, so it is rolled like any other reel");
+    CHECK (after.modules.find (info (ModuleId::reverb).id) == after.modules.end());
 }
 
 TEST_CASE ("A displaced lock is reported rather than hidden", "[overrides][locks]")
@@ -169,7 +173,7 @@ TEST_CASE ("Locking stores the values, unlocking drops them", "[overrides][locks
     REQUIRE (module != ModuleId::glue);
 
     Overrides stored;
-    toggleLock (stored, recipe, module);
+    toggleLock (stored, recipe, recipe, module);
 
     const auto table = paramTable (module);
     REQUIRE (table.count > 0);
@@ -187,42 +191,83 @@ TEST_CASE ("Locking stores the values, unlocking drops them", "[overrides][locks
     // A locked module survives a shuffle with its values (the rule from the table above).
     CHECK (! afterShuffle (stored).modules.empty());
 
-    // Unlocking drops them again: they were there to serve the lock, and keeping them would turn a lock
-    // quietly into a permanent edit.
-    toggleLock (stored, recipe, module);
+    // Unlocking drops them again when the seed plays the same without them: they were there to serve the
+    // lock, and keeping them would turn a lock quietly into a permanent edit.
+    toggleLock (stored, recipe, recipe, module);
 
     CHECK (! look (stored, module).locked);
     CHECK (look (stored, module).params.empty());
 }
 
-TEST_CASE ("Removing and adding are the implicit kind of lock", "[overrides][locks]")
+TEST_CASE ("A module put in by hand stands last and starts fresh", "[overrides][add]")
 {
-    // The GUI shows implicit locks dimmed and lets one click release them (DESIGN.md 10.2), so it has to be
-    // able to tell the two apart.
     const auto recipe = RecipeGenerator::generate (0x5EED0004u);
+    REQUIRE (! recipe.isActive (ModuleId::pitch));
 
     Overrides stored;
-    remove (stored, ModuleId::gate);
-    add (stored, ModuleId::reverb);
-    toggleLock (stored, recipe, ModuleId::filter);
-
-    CHECK (isLocked (stored, ModuleId::gate));
-    CHECK (isImplicitLock (stored, ModuleId::gate));
-
-    CHECK (isLocked (stored, ModuleId::reverb));
-    CHECK (isImplicitLock (stored, ModuleId::reverb));
-
-    CHECK (isLocked (stored, ModuleId::filter));
-    CHECK (! isImplicitLock (stored, ModuleId::filter));
-
-    CHECK (! isLocked (stored, ModuleId::delay));
+    add (stored, recipe, ModuleId::pitch);
 
     // Adding a module stores no values: they come from the sub-seed every time, which is what makes adding
     // the same one twice give the same result.
-    CHECK (look (stored, ModuleId::reverb).params.empty());
+    CHECK (look (stored, ModuleId::pitch).params.empty());
+
+    auto played = RecipeGenerator::generate (recipe.seed, locksFor (stored, recipe));
+    applyOrder (played, stored);
+
+    // The new reel is the last before Glue, and everything else stands where it stood (D-145).
+    REQUIRE (played.orderLength == recipe.orderLength + 1);
+    CHECK (played.order[played.orderLength - 2] == static_cast<std::uint8_t> (ModuleId::pitch));
+
+    for (int i = 0; i < recipe.orderLength - 1; ++i)
+        CHECK (played.order[i] == recipe.order[i]);
 
     // And removing then adding is not two flags at once.
-    remove (stored, ModuleId::reverb);
-    CHECK (! look (stored, ModuleId::reverb).added);
-    CHECK (look (stored, ModuleId::reverb).removed);
+    remove (stored, ModuleId::pitch);
+    CHECK (! look (stored, ModuleId::pitch).added);
+    CHECK (look (stored, ModuleId::pitch).removed);
+}
+
+TEST_CASE ("Letting go of a hold after a spin changes nothing that is heard", "[overrides][locks]")
+{
+    // The seed after a spin knows nothing of the held module. Dropping the hold on the spot put another
+    // module on the reel; it has to stay until the next spin (D-145).
+    auto released = 0;
+
+    for (std::uint32_t n = 1; n < 40; ++n)
+    {
+        const auto before = RecipeGenerator::generate (0x5EED0000u + n);
+        const auto module = static_cast<ModuleId> (before.order[0]);
+
+        Overrides stored;
+        toggleLock (stored, before, before, module);
+        holdLocks (stored, before, before);
+        stored = afterShuffle (stored);
+
+        const auto next = seed::nextForShuffle (before.seed);
+        auto rolled = RecipeGenerator::generate (next, locksFor (stored, before));
+        applyOrder (rolled, stored);
+        const auto effective = applyTo (rolled, stored);
+        REQUIRE (effective.isActive (module));
+
+        toggleLock (stored, rolled, effective, module);
+        CHECK (lockedCount (stored) == 0);
+
+        auto after = RecipeGenerator::generate (next, locksFor (stored, rolled));
+        applyOrder (after, stored);
+        const auto heard = applyTo (after, stored);
+
+        INFO ("seed " << n << ", " << info (module).id);
+        REQUIRE (heard.orderLength == effective.orderLength);
+
+        for (int i = 0; i < heard.orderLength; ++i)
+            CHECK (heard.order[i] == effective.order[i]);
+
+        for (int p = 0; p < paramTable (module).count; ++p)
+            CHECK (juce::exactlyEqual (paramValue (heard, module, p), paramValue (effective, module, p)));
+
+        released += look (stored, module).released ? 1 : 0;
+        CHECK (afterShuffle (stored) == Overrides {});
+    }
+
+    CHECK (released > 20);
 }

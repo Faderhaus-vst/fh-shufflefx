@@ -12,14 +12,42 @@
 const pb::i18n::Table& pb::i18n::pluginStrings()
 {
     static const Table table {
-        // Header
-        { "header.subtitle",   "EFFECT RACK",                      "EFFEKT-RACK" },
-        { "header.unlockAll",  "UNLOCK ALL",                       "ALLE LÖSEN" },
+        // The machine
+        { "machine.chain",        "CHAIN",                         "KETTE" },
+        { "machine.ofEight",      "OF 8",                          "VON 8" },
+        { "machine.held",         "HELD",                          "GEHALTEN" },
+        { "machine.heldTag",      "HELD",                          "GEHALTEN" },
+        { "machine.muted",        "MUTED",                         "STUMM" },
+        { "machine.edited",       "EDITED",                        "GEÄNDERT" },
+        { "machine.releaseAll",   "RELEASE ALL",                   "ALLE LÖSEN" },
+        { "machine.latency",      "LATENCY {0} ms",                "LATENZ {0} ms" },
+        { "machine.notConnected", "NOT CONNECTED",                 "NICHT VERBUNDEN" },
+        { "machine.alwaysLast",   "ALWAYS LAST",                   "IMMER ZULETZT" },
+        { "machine.add",          "ADD MODULE",                    "NEUES MODUL" },
+        { "machine.full",         "FULL",                          "VOLL" },
+        { "machine.restore",      "RESTORE",                       "ZURÜCK" },
 
-        // Footer
-        { "footer.chain",        "CHAIN",                          "KETTE" },
-        { "footer.latency",      "LATENCY {0} SMP · {1} ms",       "LATENZ {0} SMP · {1} ms" },
-        { "footer.notConnected", "NOT CONNECTED",                  "NICHT VERBUNDEN" },
+        // What a part does, shown when the mouse rests on it
+        { "tip.undo",             "Undo",                          "Rückgängig" },
+        { "tip.redo",             "Redo",                          "Wiederholen" },
+        { "tip.reel",             "Click opens the module, dragging sideways moves it",
+                                  "Klick öffnet das Modul, seitlich ziehen verschiebt es" },
+        { "tip.hold",             "Keeps this reel through every spin",
+                                  "Diese Walze bleibt bei jedem Dreh stehen" },
+        { "tip.reroll",           "Spin this reel only",           "Nur diese Walze drehen" },
+        { "tip.remove",           "Remove this reel",              "Diese Walze entfernen" },
+        { "tip.glue",             "Bypass Glue. Its strength is WIDTH on the console.",
+                                  "Glue umgehen. Die Stärke regelt WIDTH auf der Konsole." },
+        { "tip.add",              "One more reel",                 "Eine Walze mehr" },
+        { "tip.lever",            "Pull the lever: all reels spin", "Hebel ziehen: alle Walzen drehen" },
+        { "tip.instant",          "On: the lever spins short. Off: the long spin.",
+                                  "An: der Hebel dreht kurz. Aus: der lange Dreh." },
+        { "tip.mode",             "The style of the next spin",    "Der Stil des nächsten Drehs" },
+
+        // An open module
+        { "panel.spin",           "SPIN",                          "DREHEN" },
+        { "panel.close",          "CLOSE",                         "SCHLIESSEN" },
+        { "panel.steps",          "16 STEPS · CLICK SETS POSITION", "16 STEPS · KLICK SETZT POSITION" },
 
         // Seeds menu
         { "seed.enter",        "ENTER OR PASTE A SEED",            "SEED EINGEBEN ODER EINFÜGEN" },
@@ -36,30 +64,13 @@ const pb::i18n::Table& pb::i18n::pluginStrings()
         { "preset.export",     "Export preset",                    "Preset exportieren" },
         { "preset.import",     "Import preset",                    "Preset importieren" },
 
-        // Add-module menu and the free slot
-        { "add.title",         "ADD MODULE",                       "MODUL EINSETZEN" },
-        { "add.full",          "RACK FULL",                        "RACK VOLL" },
-        { "add.slotOf",        "SLOT {0} OF {1}",                  "SLOT {0} VON {1}" },
-        { "add.slotFree",      "SLOT {0} FREE",                    "SLOT {0} FREI" },
-        { "add.inChain",       "IN CHAIN",                         "IN KETTE" },
-        { "add.hint",          "A new module goes in before GLUE and is rolled.",
-                               "Neues Modul wird vor GLUE eingesetzt und gewürfelt." },
+        // Add-module menu
+        { "add.title",         "ADD MODULE AS REEL {0}",           "MODUL ALS WALZE {0} EINSETZEN" },
+        { "add.random",        "RANDOM",                           "ZUFALL" },
+        { "add.inChain",       "ON THE MACHINE",                   "SCHON DABEI" },
 
-        // Rack
-        { "rack.open",         "OPEN",                             "ÖFFNEN" },
-        { "rack.muted",        "MUTED",                            "STUMM" },
-        { "rack.locked",       "LOCKED",                           "GESPERRT" },
-        { "rack.restore",      "RESTORE",                          "ZURÜCKHOLEN" },
-        { "rack.removed",      "REMOVED · UNTIL THE NEXT SHUFFLE",
-                               "ENTFERNT · BIS ZUM NÄCHSTEN SHUFFLE" },
-        { "rack.steps",        "16 STEPS · CLICK SETS POSITION",   "16 STEPS · KLICK SETZT POSITION" },
-        { "rack.slotLast",     "SLOT {0} · ALWAYS THE LAST LINK",  "SLOT {0} · IMMER LETZTES GLIED" },
-        { "rack.slotClass",    "SLOT {0} · CLASS {1}",             "SLOT {0} · KLASSE {1}" },
-        { "rack.glueFace",     "CONTROLLED BY WIDTH IN THE MASTER", "GESTEUERT MIT WIDTH IM MASTER" },
-        { "rack.glueOpen",     "GLUE HAS NO ROLLED VALUES · IT IS CONTROLLED BY WIDTH IN THE MASTER",
-                               "GLUE HAT KEINE GEWÜRFELTEN WERTE · ER WIRD ÜBER WIDTH IM MASTER GESTEUERT" },
+        // Fields of Time
         { "rack.mode",         "MODE",                             "MODUS" },
-        { "rack.shape",        "SHAPE",                            "FORM" },
         { "rack.length",       "LENGTH",                           "LÄNGE" },
 
         // Module states and descriptions
@@ -81,15 +92,6 @@ const pb::i18n::Table& pb::i18n::pluginStrings()
         { "shape.sine",        "SINE",                             "SINUS" },
         { "shape.stairs",      "STAIRS",                           "TREPPE" },
         { "shape.double",      "DOUBLE",                           "DOPPEL" },
-
-        // Module classes. The key is the name the core has always used (it is in dumps and decisions).
-        { "Zeit",              "Time",                             "Zeit" },
-        { "Dynamik",           "Dynamics",                         "Dynamik" },
-        { "Ton",               "Tone",                             "Ton" },
-        { "Dreck",             "Dirt",                             "Dreck" },
-        { "Textur",            "Texture",                          "Textur" },
-        { "Höhe",              "Pitch",                            "Höhe" },
-        { "Farbe",             "Colour",                           "Farbe" },
 
         // Values the core names in English and the panel shows
         { "1 bar",             "1 bar",                            "1 Takt" },

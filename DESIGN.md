@@ -103,10 +103,13 @@ V1-K7M3-QXE*7FA2C1     Modified Seed (Seed + Base32-kodiertes Override-Delta)
 - Der Modus (Subtle/Rhythmic/Dirty/Chaos) ist Teil des Seeds: die obersten 2 Bit der 32-Bit-Zahl. Das
   Modus-Dropdown schreibt genau diese 2 Bit um, die unteren 30 Bit bleiben unverändert („derselbe Wurf in
   anderem Charakter", Modi direkt vergleichbar). Ergebnis ist ein neuer Seed-String mit History-Eintrag,
-  undo-fähig. Umgekehrt setzt eine Seed-Eingabe das Dropdown (D-04).
+  undo-fähig. Umgekehrt setzt eine Seed-Eingabe das Dropdown (D-04). **Seit D-145** ändern die Stil-Tasten den
+  stehenden Seed nicht mehr: sie wählen, in welchem Stil der nächste Spin würfelt (`ChainState::nextMode`).
 - **Version 7 (D-142)**: die 24 Farb-Effekte sind vier Module der Kette (5.3); das Rezept jedes Seeds ändert
   sich damit. Ein Seed behält seine Version durch Änderungen, Modus-Wechsel und Laden; nur SHUFFLE springt
   auf die aktuelle. (Version 6 hatte sie als eigene Ebene, D-141.)
+- **Version 10 (D-147)**: jeder Wurf kommt aus einem Stärke-Fenster des Modus, neue Gewichte, Time schneidet öfter (7.2a).
+- **Version 9 (D-145)**: ein Seed zieht 1 bis 8 Module, und SHUFFLE prüft nur Seeds mit der Anzahl, die steht.
 - Eingabe ist case-insensitiv, Bindestriche optional. Der Decoder nimmt `O`→`0` und `I`/`L`→`1` tolerant an.
   Ein fehlendes `V1-`-Präfix wird als aktuelle Version gelesen, damit ein blanker Seed-Körper einfügbar ist (D-30).
 - Modus-Zuordnung der oberen 2 Bit: `0 = Subtle, 1 = Rhythmic, 2 = Dirty, 3 = Chaos`. Die Zahlen sind Teil des
@@ -146,10 +149,10 @@ Der Generator arbeitet in fester Reihenfolge, jede mit eigenem `purpose`-Wert:
    die Achtel-Offbeats um s × ⅓ Achtel nach hinten (FL-/MPC-Konvention, 100 % = Triolenposition), umgesetzt
    als stückweise lineare Verzerrung der Beat-Phase in der Bar-Clock. Wirkt nur auf Shaper-Phasen, nicht auf
    Time-Slots oder Delay-Zeiten (D-14).
-2. **Zielanzahl Module**, gewichtet je Modus (D-49). Sie allein entscheidet, wie voll ein Recipe wird.
+2. **Anzahl der Module**, 1 bis 8, gleich verteilt und unabhängig vom Modus (D-145). Sie wird genau eingehalten.
 3. Time-Variante (Mode je Slot) aus Times eigenem Sub-Seed — **vor** der Modulauswahl, damit die Kosten
    30/45 bekannt sind (D-07)
-4. Modul-Auswahl (Budget + Klassen + Cap, siehe 7)
+4. Modul-Auswahl (Archetyp + Klassen, siehe 7)
 5. Pro Modul: Variante, dann Parameter in der Reihenfolge der Parameter-Tabelle (Time: übrige Slot-Felder)
 6. Rate-Verwandtschaft zwischen Shapern (jeder weitere Shaper bezieht sich auf den ersten, siehe 7.5)
 7. Kopplungen aus 7.4 (Korrekturen an bereits gewürfelten Werten)
@@ -259,6 +262,9 @@ identisch ist. Ausnahme: Filter und Glue haben keinen Mix-Regler (Phasenproblem,
 
 ### 5.2 Modulbeschreibungen und Randomizer-Ranges
 
+> **Seit D-147 (Version 10)** würfelt SHUFFLE nicht mehr aus der ganzen Range, sondern aus einem Fenster je Modus
+> (7.2a). Die Tabellen hier nennen die ganze Range.
+
 Alle Ranges gelten für Amount = 100 %. Zeitwerte immer in ms oder Notenwerten, nie in Samples.
 
 Die Spalte „Verteilung" nennt eine von vier Formen (D-34). Der Begriff „Beta" wird nicht mehr benutzt, er
@@ -326,7 +332,7 @@ des Takts liegt, werden nicht gespielt. Shaper laufen unabhängig davon in Beats
 | Type | LP 45 %, HP 35 %, BP 20 %; **Notch** nur von Hand (Gewicht 0, D-135): Tiefpass plus Hochpass derselben Zelle, Cutoff-Bereich wie BP, Amount blendet wie bei LP/HP | |
 | Cutoff | LP 800–8000 Hz · HP 60–600 Hz · BP 300–3000 Hz | `centred`, **log** |
 | Resonance | Q 0.7–2.5 | `lowBiased` |
-| Sweep | 0–40 % Modulationstiefe (100 % = 3 Oktaven, also 0–1.2 Okt.), **symmetrisch um den gewürfelten Cutoff mit ±halber Tiefe** (D-29.1, D-64). Bei 1258 Hz und vollem Sweep also 831–1906 Hz, Spanne 1.2 Oktaven. Der gewürfelte Wert bleibt damit der geometrische Mittelwert, und die Intensitätsformel aus D-51 stimmt weiter | 35 % Chance auf 0 |
+| Sweep | 0–100 % Modulationstiefe (100 % = 3 Oktaven; bis Version 9 0–40 %), **symmetrisch um den gewürfelten Cutoff mit ±halber Tiefe** (D-29.1, D-64). Bei 1258 Hz und vollem Sweep also 831–1906 Hz, Spanne 1.2 Oktaven. Der gewürfelte Wert bleibt damit der geometrische Mittelwert, und die Intensitätsformel aus D-51 stimmt weiter | in Subtle 35 % Chance auf 0 |
 | Shape / Rate | wie Gate, wenn Sweep > 0 | |
 | BP blend | 0.35–1.00, **nur beim Bandpass wirksam** | `centred`, **log** |
 | Mix | keiner (Filter ist immer 100 % im Pfad) | |
@@ -369,7 +375,7 @@ mindestens auf 40 Hz — sie ist ein Sicherheitsnetz gegen Overrides.
 | Drive | 1–8 dB |
 | Tone | −3…+3 (Tilt um 1 kHz) |
 | Age (Tape) | 0–40 % (Wow/Flutter-Tiefe, Höhenverlust) |
-| Mix | 30–70 % |
+| Mix | 30–100 % |
 
 #### Distortion (aggressiv)
 
@@ -382,7 +388,7 @@ mindestens auf 40 Hz — sie ist ein Sicherheitsnetz gegen Overrides.
 | Freq (RingMod) | 40–400 Hz, `uniform` **log**. Kein Bezug zum Host-Tempo: der Generator kennt es nicht und dürfte nicht davon abhängen (D-41) |
 | Tone | −6…+3 |
 | Pre/Post-Filter | 50 / 50 |
-| Mix | 20–55 % |
+| Mix | 20–90 % |
 
 Oversampling 4× (`juce::dsp::Oversampling`, FIR equiripple), **immer aktiv**, auch wenn Distortion
 bypassed ist — sonst schwankt die Latenz (siehe 11.2).
@@ -406,7 +412,7 @@ Noise-Samples aus `hash(seed, moduleId, sampleIndex, channel)` (4.4). Follower: 
 |---|---|
 | Shape / Rate | Shape wie Gate, bevorzugt Sine, Swing, Offbeat. Rate nur **1/2, 1/4, 1/8** — schnellere Raten bringen beim Panning nur Unruhe (F-7). Eine über 7.5 abgeleitete Rate wird in diese Menge zurückgeholt |
 | Width | 100–140 % (M/S) |
-| Pan amount | 10–45 % |
+| Pan amount | 10–90 % |
 | Phase | 0–100 % |
 | Mix | 40–100 % |
 
@@ -416,10 +422,10 @@ Noise-Samples aus `hash(seed, moduleId, sampleIndex, channel)` (4.4). Follower: 
 |---|---|
 | Type | Chorus 50 %, Phaser 30 %, Flanger 20 % — genau **eine** pro Seed |
 | Rate | synced 1/1, 1/2, 2/1 oder free 0.1–2 Hz (50 / 50); von Hand auch **4/1 und 8/1** (Gewicht 0, D-135) |
-| Depth | 15–50 % |
-| Feedback (Phaser/Flanger) | 0–30 %. Chorus hat keinen Feedback-Parameter; er erscheint bei Chorus weder im Recipe-Listing noch im Panel (F-1) |
+| Depth | 15–85 % |
+| Feedback (Phaser/Flanger) | 0–70 %. Chorus hat keinen Feedback-Parameter; er erscheint bei Chorus weder im Recipe-Listing noch im Panel (F-1) |
 | Spread | 0–100 % (L/R-Phasenversatz) |
-| Mix | 25–55 % |
+| Mix | 25–80 % |
 
 Chorus: 2–3 Stimmen, modulierte Delaylines 5–25 ms, kubische Interpolation. Phaser: 4–8 Allpass-Stufen.
 Flanger: 0.5–8 ms mit Feedback, Feedback begrenzt, DC-Blocker.
@@ -429,11 +435,11 @@ Flanger: 0.5–8 ms mit Feedback, Feedback begrenzt, DC-Blocker.
 | Parameter | Range |
 |---|---|
 | Time | 1/8 30, 1/4 25, 1/8D 20, 1/16 10, 3/16 10, 1/2 5 (%); von Hand auch **1/8T, 1/4T, 1/4D** (Gewicht 0, D-135) |
-| Feedback | 15–50 % |
+| Feedback | 15–65 % |
 | Lo cut (Feedback-Pfad) | 80–300 Hz |
 | Hi cut (Feedback-Pfad) | 3–9 kHz |
 | Ping-pong | 50 % Chance |
-| Mix | 12–35 % |
+| Mix | 12–55 % |
 
 Interpolierte Delayline (Lagrange 3. Ordnung). Zeitänderungen werden geglättet (kein Zipper).
 
@@ -446,7 +452,7 @@ Interpolierte Delayline (Lagrange 3. Ordnung). Zeitänderungen werden geglättet
 | Decay | Room 0.6–1.8 s · Plate 1.0–3.0 s · Hall 1.8–5.0 s |
 | Damping | 30–70 % |
 | Predelay | 0–40 ms (Hall bis 60) |
-| Mix | 8–30 % |
+| Mix | 8–60 % |
 
 Algorithmus v1: Schroeder-Moorer-Netz für alle drei Typen mit **drei Profilen im Modul** — nicht nur mit
 drei Wertebereichen. Je Typ unterscheiden sich die **Kammlängen**, die **Allpass-Diffusion** und das
@@ -515,10 +521,10 @@ weiche Decke, danach blendet die Kette wie überall.
 
 | Modus | Stärke A | Mix | Kurve an | Kurventiefe |
 |---|---|---|---|---|
-| Subtle | 8–30 % | 25–50 % | 45 % | 10–35 % |
-| Rhythmic | 21–55 % | 40–80 % | 85 % | 40–90 % |
-| Dirty | 38–80 % | 45–85 % | 70 % | 25–70 % |
-| Chaos | 50–100 % | 60–100 % | 95 % | 40–100 % |
+| Subtle | 25–55 % | 35–60 % | 45 % | 10–35 % |
+| Rhythmic | 50–85 % | 65–95 % | 85 % | 30–70 % |
+| Dirty | 60–95 % | 65–95 % | 70 % | 25–60 % |
+| Chaos | 60–100 % | 70–100 % | 90 % | 35–80 % |
 
 Reihenfolge außerhalb von Chaos: Grain vor Lo-Fi vor Motion (Regeln aus 8).
 
@@ -588,6 +594,9 @@ Swing würde er die Form unkenntlich machen.
 
 ### 7.1 Modi
 
+> **Seit D-145 (Version 9) gelten Max. Module und Budget nicht mehr.** Die Anzahl zieht der Seed (4.3), in allen
+> Modi 1 bis 8. Die Modi unterscheiden sich über Gewichte, Archetypen und Stärke (7.2a).
+
 | Modus | Max. Module | Budget | Charakter |
 |---|---|---|---|
 | Subtle | 3 | 65 | Filter, Space, Reverb bevorzugt; kein TapeStop/Scratch, keine Distortion. Budget 65 statt 50, weil sonst nie drei Module passen (D-06) |
@@ -601,17 +610,21 @@ danach eingefroren.
 
 | Modul | Subtle | Rhythmic | Dirty | Chaos |
 |---|---|---|---|---|
-| Time | 4 | 30 | 12 | 20 |
-| Gate | 8 | 30 | 12 | 20 |
-| Filter | 30 | 18 | 15 | 20 |
-| Character | 10 | 8 | 30 | 20 |
-| Distortion | 0 | 6 | 30 | 20 |
-| Noise | 6 | 6 | 12 | 20 |
-| Space | 26 | 10 | 8 | 20 |
-| Modulation | 14 | 8 | 10 | 20 |
+| Time | 4 | 36 | 14 | 28 |
+| Gate | 8 | 30 | 12 | 18 |
+| Filter | 30 | 18 | 15 | 18 |
+| Character | 10 | 8 | 20 | 12 |
+| Distortion | 0 | 8 | 32 | 22 |
+| Noise | 6 | 3 | 8 | 6 |
+| Space | 26 | 8 | 6 | 10 |
+| Modulation | 14 | 10 | 10 | 18 |
 | Delay | 18 | 18 | 12 | 20 |
 | Reverb | 26 | 10 | 8 | 20 |
-| Pitch | 6 | 8 | 12 | 20 |
+| Pitch | 6 | 10 | 14 | 24 |
+| Grain | 4 | 28 | 14 | 36 |
+| Tone | 8 | 12 | 18 | 34 |
+| Lo-Fi | 4 | 10 | 30 | 28 |
+| Motion | 10 | 18 | 10 | 26 |
 
 **Die Pitch-Spalte ist die einzige in dieser Tabelle, die noch nie gehört wurde** (D-121,
 Generator-Version 4). Sie ist nach der Form der Distortion-Spalte gesetzt — selten, wo der Modus
@@ -619,6 +632,9 @@ zurückhaltend ist, häufig, wo er es nicht ist — eine Stufe milder, weil eine
 etwas Dreck. Sie steht ausdrücklich zum Gegenhören an, zusammen mit den übrigen Gewichten.
 
 ### 7.2 Auswahl-Algorithmus
+
+> **Seit D-145 (Version 9):** Der Archetyp wird auf die gezogene Anzahl gekürzt oder nach den Modus-Gewichten
+> aufgefüllt, bis sie genau erreicht ist. Zielanzahl-Tabelle und Budget unten sind Geschichte.
 
 > **Seit D-143 (Version 8) wählt der Generator über Ketten-Archetypen.** Ein Seed zieht zuerst eine
 > Ketten-Idee seines Modus (`archetype`), eine kurze Liste von Plätzen in musikalischer Reihenfolge — etwas,
@@ -669,6 +685,26 @@ für Modul in gewichteter Zufallsreihenfolge (Gewicht aus Modus):
     aktiv += Modul; verbleibend −= Kosten
 Glue immer aktiv, kostet 0, zählt nicht gegen MaxModule.
 ```
+
+### 7.2a Stärke (D-147, Version 10)
+
+Ein Shuffle soll den Klang **deutlich verwandeln**. Subtle färbt, die anderen drei Modi verändern.
+
+- **Fenster statt ganzer Range** (`applySweetSpots`): jeder Kennwert und jeder Mix wird in ein Fenster je Modus
+  gelegt, das unten einen Boden hat. Beispiele Subtle / Rhythmic / Dirty / Chaos: Distortion-Mix 20–40 / 45–75 /
+  60–90 / 60–90 %, Pitch-Mix 25–50 / 50–90 / 60–100 / 65–100 %, Filter-Sweep 15–40 / 45–95 / 40–85 / 50–100 %.
+  Von Hand bleibt jeder Wert erreichbar.
+- **Time schneidet früher und öfter:** außerhalb von Subtle meist in jedem Takt und ab Beat 3, zweiter Slot in 60 /
+  45 / 70 % (Rhythmic / Dirty / Chaos).
+- **Dämpfungen nur noch in Subtle:** Time/Gate, Distortion/Gate, Delay-Feedback/Reverb (7.4) und die Kontrast-Regel
+  (7.6). Die Paar-Dämpfung aus 7.7 nimmt sonst 15 statt 30 %. Delay und Reverb dürfen zusammen 80 % (Subtle 45 %).
+- **Lange Ketten:** ab dem fünften Modul sinkt der Mix bis auf das 0,6-Fache (Subtle, Rhythmic) oder 0,8-Fache (Dirty,
+  Chaos); Gate-Tiefe und Filterfahrt gehen etwas zurück, sonst holt das Autogain den Pegel nicht zurück. Dirty und
+  Chaos dürfen ab fünf Modulen drei Farb-Module ziehen.
+- **Klangprüfung mit Mindeststärke:** `changeDb` ist der mittlere Abstand zwischen dem Spektrogramm der Probe und dem
+  des Ergebnisses, ohne Pegel (20 Bänder, 46 ms). Unter 3 / 7 / 7 / 8 dB fällt ein Kandidat durch (ein einzelnes Modul:
+  drei Viertel davon). Unter den vier zusammen gerenderten nimmt SHUFFLE außerhalb von Subtle den stärksten, der
+  besteht. Höchstens 20 Renderings.
 
 ### 7.3 Klassen
 
@@ -742,6 +778,8 @@ Doppelt/halb bleibt in derselben Familie (1/4D → 1/8D, 1/4T → 1/8T); fällt 
 Rate-Liste, wird auf den nächsten Listenwert geclampt. Nie punktiert gegen gerade. Chaos hebt diese Regel auf.
 
 ### 7.6 Kontrast-Regel
+
+> Gilt seit D-147 nur noch in Subtle.
 
 Mindestens ein aktives Modul (außer Glue) muss eine Intensität < 40 % haben. Intensität = Mittelwert aus
 normiertem Mix und normiertem Kennwert, jeweils innerhalb seiner Randomizer-Range (D-10):
@@ -982,15 +1020,18 @@ das ist pro Host verschieden. Ein Chunk der Version 1 lädt weiter; seine `amoun
 
 | Nutzeraktion vorher | Beim nächsten Shuffle |
 |---|---|
-| Modul manuell hinzugefügt | bleibt, implizit gelockt, **mit seinen Werten** (D-134) |
-| Modul manuell entfernt | **darf wieder vorkommen**: Entfernen gilt nur für das aktuelle Ergebnis (D-142). Innerhalb desselben Seeds bleibt es draußen |
+| Modul manuell hinzugefügt | seine Walze bleibt, das Modul **nicht**: sie dreht beim nächsten Spin mit wie jede andere (D-145) |
+| **Anzahl der Module** | bleibt genau, wie sie ist (D-145) |
+| Lock gelöst | klingt bis zum nächsten Shuffle weiter, dann wird neu gewürfelt (D-145) |
+| Modul manuell entfernt | **darf wieder vorkommen**: Entfernen gilt nur für das aktuelle Ergebnis (D-142). Innerhalb desselben Seeds bleibt es draußen, sein Platz bleibt frei und kein anderes Modul rückt nach (D-144) |
+| Entferntes Modul zurückgeholt | ist wieder da, **ohne Lock**, und wird neu gewürfelt wie jedes ungesperrte Modul (D-144) |
 | Reihenfolge von Hand gezogen (Modul ungelockt) | wird neu gewürfelt; nur gesperrte Module behalten ihren Platz (D-142) |
 | Parameter editiert (Modul ungelockt) | Modul wird neu gewürfelt, Override verfällt |
 | Modul explizit gelockt | wird **nicht neu gewürfelt**: bleibt in der Kette, an dem Platz, den der Nutzer ihm gegeben hat (auch per Ziehen, D-137), und behält **alles, was es spielt**: Typ, Modus, jede Auswahl, Slots, Rate, jeden Wert (D-135). Verschieben und Bearbeiten bleiben erlaubt und werden gehalten (D-142) |
 | Bypass | ist kein Override, wird beim Shuffle aufgehoben |
 
-Implizite Locks werden in der GUI gedämpft dargestellt und sind mit einem Klick lösbar. „Unlock all"
-hebt alle Locks auf, löscht aber keine Overrides.
+Implizite Locks gibt es seit D-145 nicht mehr; was unten über das implizite Lock hinzugefügter Module steht, ist
+Geschichte. RELEASE ALL hebt alle Locks auf und ändert nichts am Klang.
 
 **Was ein Lock hält und was nicht** (D-112). Der Generator würfelt die Parameter **jedes** aktiven Moduls
 aus dem Seed neu; ein Lock ändert daran nichts. Es hält die **Zugehörigkeit** (das Modul bleibt drin) und
@@ -1032,7 +1073,7 @@ in der Kette ist, ändert am Rest also nichts. Die GUI zeigt das verbleibende Bu
 
 ### 10.3 Limit ist Generator-Regel, nicht Nutzer-Regel
 
-Der Nutzer darf manuell über Max-Module hinausgehen. Keine Sperre im Generator; das Rack hält fünf
+Der Nutzer darf manuell über Max-Module hinausgehen. Keine Sperre im Generator; die Maschine hält acht (D-145), das Rack hielt fünf
 Modul-Einschübe, mehr bietet das Menü „MODUL EINSETZEN" nicht an (12.4).
 
 **Hinzufügen nimmt nichts heraus** (D-134). Der Generator erzeugt die Kette ohne die hinzugefügten Module
@@ -1175,137 +1216,75 @@ Plugin ist stereo-in/stereo-out. Mono-Eingang wird auf beide Kanäle dupliziert.
 
 ## 12. GUI
 
-**Effekt-Rack** (D-133, ersetzt die Synthwave-Bühne ab 2026-11-17). Referenz ist der HTML-Prototyp
-`ShuffleFX_Prototyp_Main.dc.html` aus dem Handoff `SHUFFLEFX_UI_REDESIGN.md` (beide außerhalb des Repos, in
-`PB Inspect/design-ergebnisse/ShuffleFX`); bei Abweichungen zwischen Handoff-Text und Prototyp gilt der Prototyp.
-`docs/ui-mockup.html` beschreibt die alte Optik und ist nur noch Geschichte. Fenster 960 × 626 px (D-22),
-nicht resizable in v1. DSP, Parameter, Seed-Logik und Kette sind vom Redesign nicht berührt.
+**Slot Machine** (D-145, ersetzt das Effekt-Rack aus D-133). Referenz ist die rote Variante des Entwurfs
+"FH ShuffleFX: zum Ausprobieren". Gezeichnet wird auf einem festen Blatt von 1414 × 820; das Fenster ist mit
+festem Seitenverhältnis in der Größe veränderbar und skaliert das Blatt als Ganzes. Die Größe wird im
+Projekt gemerkt.
 
 ### 12.1 Aufbau
 
-```
-┌──────────────────────────────────────────────────────────────────────────────┐
-│ SHUFFLE//FX · [SEED-LCD][SEEDS] · Undo Redo · SUBTLE|RHYTHMIC|DIRTY|CHAOS · ALLE LÖSEN · SHUFFLE │ 56
-├────────────┬─────────────────────────────────────────────────────────────────┤
-│ MASTER     │ Einschub Modul 1 (80)                                            │
-│ Signal     │ Einschub Modul 2 (80)                                            │
-│ Pegel L/R  │ ...                                                              │
-│ GLOBAL MIX │ [+ MODUL EINSETZEN] (36, nur bei weniger als 5 Modulen)          │
-│ 4 Regler   │ GLUE (80, immer zuletzt)                                         │
-├────────────┴─────────────────────────────────────────────────────────────────┤
-│ KETTE n/5 · BUDGET x/y                           48,0 kHz · LATENZ n SMP · ms │ 26
-└──────────────────────────────────────────────────────────────────────────────┘
-```
+Von oben nach unten: Kopf mit Seed-Anzeige, Leuchtschild und Zähler · **Walzen**, eine pro Modul, dahinter Glue als feste
+Trommel · unter jeder Walze ihre Tasten und vier Regler, unter Glue das Plus und RESTORE · Konsole mit Display,
+Pegeln, fünf Master-Reglern, vier Stil-Tasten und INSTANT · rechts am Gehäuse der **Hebel**.
 
-| Bereich | x | y | w | h |
-|---|---|---|---|---|
-| Kopfleiste | 0 | 0 | 960 | 56 |
-| Master-Spalte | 12 | 68 | 240 | 520 |
-| Rack | 264 | 68 | 684 | 520 |
-| Fußzeile | 0 | 600 | 960 | 26 |
+**So viele Walzen wie Module, 1 bis 8.** Eine Walze ist höchstens 190 breit und wird ab sechs schmaler. Bis fünf
+Walzen füllen Leuchttafeln mit den Symbolen der Module den Platz links und rechts; für jede Anzahl gibt es ein eigenes Bild.
 
-Die Rechtecke kommen aus `gui::Layout`; ein Test hält sie fest. Jede Komponente malt sich selbst und prüft
-Treffer gegen **dieselben** Rechtecke, die sie malt (öffentliche `…Bounds`-Funktionen), damit Bild und Maus
-nicht auseinanderlaufen.
+`gui::SlotMachine` hat für jede Stelle, die man drücken kann, einen Namen (`Part`) und ein Rechteck (`boundsOf`).
+Malen, Maus und Tests lesen dasselbe. Die Zeit kommt über `advance` herein, damit ein Test einen Spin
+durchlaufen kann, ohne zu warten.
 
-### 12.2 Kopfleiste
+### 12.2 Spin
 
-Logo „SHUFFLE//FX" mit „EFFEKT-RACK" darunter · Seed-LCD (150 × 34) direkt an der Taste **SEEDS** — beide
-öffnen das Seed-Menü — mit dem Tag **EDIT**, sobald der modifizierte Seed vom Seed abweicht · Undo/Redo
-(30 × 30) · Stil-Schalter mit vier Segmenten (ersetzt die frühere Aufklappliste; schreibt den Modus) ·
-**ALLE LÖSEN** (cyan, nur aktiv, wenn etwas gesperrt ist) · **SHUFFLE** (Amber, Würfel). Eine deaktivierte
-Taste meldet nichts. SHUFFLE löst beim Loslassen aus; ein gehaltener Shuffle (D-100) lässt sie heller leuchten.
-
-### 12.3 Master-Spalte
-
-Titel mit Legende IN/OUT · **Signal-Display** 212 × 84: Eingang grau, Ausgang amber, aus `ScopeTap` (128
-vorzeichenbehaftete Spitzen je 256 Samples, Ein- und Ausgang über denselben Zähler, nur atomare Übergabe,
-liest nur) · zwei Pegelketten L/R (22 Segmente, −48 bis 0 dBFS, die obersten drei rot) · **Global Mix**
-(118 px) mit LCD darunter · Amount, Width, In Gain, Out Gain (44 px).
-
-Alle fünf sind Host-Parameter. Bedienung (unverändert aus D-123):
-
-| Geste | Wirkung |
+| Auslöser | Ablauf |
 |---|---|
-| **Senkrecht ziehen** | Wert ändern, hoch ist mehr. 140 px = ganzer Weg, Global Mix 200 px. Waagerechte Bewegung ändert nichts. |
-| **Shift** | Feinmodus, Faktor 5; Umschalten mitten im Zug springt nicht. |
-| **Doppelklick** | Default des Host-Parameters. |
-| **Rechtsklick** | Parametermenü des Hosts (Automation, MIDI-Learn), nicht unseres. |
+| **Hebel** (Klick oder Ziehen nach unten), INSTANT aus | Langer Spin. Die Walzen halten nacheinander von links; die letzten beiden laufen 2,2 und 3 Sekunden länger aus, leuchten dabei und springen dann hervor. |
+| **Hebel**, INSTANT an | Kurzer Spin: alle Walzen in 0,9 bis 2,4 Sekunden. |
+| Neu würfeln, Hinzufügen | Nur die eine Walze dreht, 0,9 Sekunden. |
+| Undo, Seed laden, Reglergriffe | Die Walzen stehen sofort. |
 
-Ein Zug ist **eine** Geste (`beginChangeGesture`/`endChangeGesture`). Der Winkel ist nur Darstellung,
-270° von −135°; Zeiger und Wertbogen kommen aus derselben Rechnung. Bei den Gains beginnt der Bogen bei 0 dB.
+**INSTANT ist ein Schalter, kein Auslöser.** Er leuchtet, wenn er an ist (dazu eine kleine Lampe), startet und beendet
+keinen Spin und gilt ab dem nächsten Zug am Hebel. Anfangs aus; wird im Projekt gemerkt, ist aber kein Host-Parameter,
+kein Teil des Seeds und kein Undo-Schritt. Alle Walzen dreht nur der Hebel.
 
-### 12.4 Rack
+**Ein Klick auf den Hebel würfelt sofort**, beim Loslassen; die Hebelbewegung läuft danach als Bild. Ein Druck unter 300 ms
+ist ein Klick, auch wenn die Hand dabei verrutscht. Von Hand gezogen löst er unten aus, einmal pro Zug; langsam gezogen
+und vorher losgelassen geht er nur zurück. Drehen die Walzen noch, beginnt ein neuer Spin von dort, wo sie gerade sind.
 
-Zwei Schienen, darin ein **Einschub pro Modul**: zuerst die Kette in der Reihenfolge des Seed-Rezepts, dann
-die von Hand entfernten Module, dann der freie Slot (solange weniger als fünf Modul-Einschübe da sind), Glue
-immer zuletzt. **Die Kette, nicht der Katalog** (D-124): Module außerhalb der Kette erscheinen nur im Menü
-„MODUL EINSETZEN".
+**Der nächste Shuffle ist bei offenem Editor meist schon vorausgerechnet** (D-146). Ist er es nicht, drehen die Walzen
+sofort los, und Klang und Ziel kommen nach.
 
-**Vier Formen eines Einschubs:**
+Der neue Klang spielt ab dem Auslösen, nicht erst, wenn die Walzen stehen. Gehaltene Walzen drehen nicht. Solange eine Walze dreht,
+steht unter ihr ein Fragezeichen, und an ihr ist nichts zu drücken. Zeiten und Kurven: `gui/ReelMotion`.
 
-| Form | Höhe | Inhalt |
-|---|---|---|
-| voll | 80 | Ohren mit Schrauben, Griff, Namensfeld (LED, Name, Status-Tag, Variante, WET-Segmente), bis zu vier Regler, Tastenblock Bypass · Sperren · Neu würfeln · Entfernen |
-| Streifen | 30 | wenn ein anderes Modul offen ist: LED, Name, Variante, Mini-WET, Tag, „ÖFFNEN", Sperren, Bypass |
-| offen | Rest | Kopf mit Name, Variante, Tag, „SLOT n · KLASSE X", Tasten RE-ROLL, LOCK, BYPASS, RESET, Einklappen; darunter **alle** Felder als Slider (3 Spalten) und rechts die Form oder bei Time Modus und Steps |
-| entfernt | 80/30 | Lüftungsblende, durchgestrichener Name, „ENTFERNT · FLIEGT BEIM NÄCHSTEN SHUFFLE RAUS", Taste ZURÜCKHOLEN |
+### 12.3 Walze und Tasten
 
-Ein Klick auf den Namen öffnet das Modul, ein zweiter klappt es ein; es ist immer nur eines offen. Hält das
-Rack mehr Einschübe, als in 80 px passen (von Hand über fünf hinaus plus entfernte), werden alle zu Streifen.
+- **Klick auf die Walze** öffnet das Modul, **seitlich ziehen** (über 10) sortiert um. Hin und zurück ist ein Klick.
+- **HOLD** (cyan, wenn an) hält das Modul durch jeden Spin (10.2). **Bypass**, **neu würfeln**, **Entfernen** daneben.
+  Die letzte Walze lässt sich nicht entfernen.
+- **WET** zeigt den gespielten Mix. Darunter vier Regler: die ersten vier Felder ohne die Form; bei Time Modus,
+  Länge, Every und Position des ersten Slots. Senkrecht ziehen, 140 = ganzer Weg, Shift fünfmal feiner, Doppelklick
+  setzt auf den Seed zurück. Ein von Hand gesetzter Wert ist cyan; ein Lock allein färbt nichts.
+- **Plus** (bis sieben Walzen) hängt eine Walze an. **RESTORE** holt das zuletzt entfernte Modul zurück und ist nur
+  da, wenn es eins gibt. Bei acht Walzen steht FULL.
+- **Glue** hat nur Bypass: immer da, immer zuletzt.
 
-**Auf der Frontplatte** stehen die ersten vier Felder des Moduls ohne die Form-Auswahl (die hat im offenen
-Modul eigene Tasten). Time zeigt die Länge und Every seines ersten Slots und davor eine Reihe aus 16 Steps:
-ein Takt in Sechzehnteln, leuchtend, wo ein Slot spielt (Position und Länge aus dem Rezept). Glue hat keine
-gewürfelten Werte und sagt stattdessen, dass es über Width im Master gesteuert wird (D-114).
+### 12.4 Offenes Modul und Menü
 
-**Regler und Slider** zeigen den Wert (Amber, bei bipolaren Bereichen ab der Mitte), den **Zufallsbereich**,
-aus dem der Generator zieht (Amber 28 % bzw. das Band), und reichen weiter als dieser (`delta::editRange`,
-D-114). Ein Wert, den der Nutzer gesetzt hat und der vom Seed abweicht, bekommt den **Cyan-Punkt** und
-cyanen Text — ein Lock allein setzt keinen Punkt, obwohl er die Werte speichert (10.2). Regler: senkrecht
-ziehen, 140 px. Slider: Klick springt an die Stelle, dann ziehen; die Beschriftungszeile gehört zur
-Trefferfläche. Doppelklick setzt den einen Wert auf den Seed zurück. Ein Zug ist ein Undo-Schritt
-(`finishEdit`).
+Beide sind Papiertafeln über den Walzen; Kopf und Konsole bleiben bedienbar. Ein Druck daneben schließt.
 
-**Offenes Modul, Form:** Vorschau 214 × 104 über einen Takt (Form, Rate, Kurve aus dem Rezept) und acht
-Formtasten (4 × 2) für die acht Shapes. **Time:** sechs Modustasten (3 × 2) für den ersten Slot und 16 Steps
-(8 × 2); ein Klick auf einen Step, an dem ein Slot beginnen kann (kleine Marke darunter), setzt die Position
-des ersten Slots. Die Slot-Felder (Modus, Position, Länge, Every, Accel/Brake nur bei Stutter/TapeStop,
-Smooth) stehen links als Slider, jeder Slot ab einer neuen Zeile.
+**Offenes Modul** (`ModulePanel`): alle Werte als Slider, rechts die Form mit Vorschau und acht Tasten, bei Time
+die 16 Steps; HOLD, BYPASS, SPIN, RESET.
 
-**Zustände, die sich unterscheiden müssen** (Priorität STUMM vor GESPERRT vor AUTO-LOCK):
+**Modul hinzufügen** (`AddModuleMenu`): fünfzehn Karten; was auf der Maschine steht, ist grau. **RANDOM** zieht nach
+den Gewichten des gewählten Stils.
 
-| Zustand | Rahmen | LED | Tag | Regler |
-|---|---|---|---|---|
-| aktiv | – | an | – | normal |
-| gesperrt (von Hand) | 1 px cyan durchgezogen | an | GESPERRT, cyan gefüllt | Schlosstaste leuchtet |
-| automatisch gesperrt (von Hand hinzugefügt) | 1 px cyan gestrichelt | an | AUTO-LOCK, gestrichelt | Schlosstaste dunkel-cyan |
-| stumm (Bypass) | – | aus | STUMM, grau | Zone 35 % und grau, Bypass-Taste gedrückt; WET bleibt sichtbar (10.4) |
-| entfernt | – | – | – | Lüftungsblende (siehe oben) |
-
-> **Abweichung vom Handoff, mit Grund.** Der Prototyp setzt ein Modul nach jeder Handänderung auf
-> AUTO-LOCK. Das wäre eine Änderung der Override-Regeln (10.2: von Hand gesetzte Werte verfallen beim Shuffle,
-> wenn das Modul nicht gesperrt ist), und das Redesign ändert die Logik nicht. AUTO-LOCK zeigt deshalb den
-> impliziten Lock, den es heute gibt: ein von Hand hinzugefügtes Modul. Handänderungen zeigen der Cyan-Punkt
-> und EDIT am Seed-LCD.
-
-**Bypass:** Taste auf der Platte, im Streifen und BYPASS im offenen Modul — drei Anzeigen von
-`Overrides::bypassed`, ein Test hält das fest (D-125). Glue hat kein Schloss, kein Kreuz und keinen Griff:
-es ist immer das letzte Glied.
-
-**Umsortieren** durch Ziehen am ganzen linken Block eines Einschubs — Griff und Namensfeld — oder am
-Namen eines schmalen Streifens (D-137): der Einschub folgt der Maus mit großem Schatten und Amber-Rand, sein
-alter Platz bleibt als leerer Schacht stehen, eine Amber-Linie zeigt das Ziel. Über der Fläche wird der
-Zeiger zur greifenden Hand. Ein Druck auf den Namen ohne Bewegung (unter 5 px) ist ein Klick und öffnet den
-Einschub wie bisher. Das Ziel ergibt sich aus den Mitten der Einschübe, nicht aus einem festen Raster. Gemeldet wird ein Einfügepunkt in der Kette (`overrides::reorder`); Glue bleibt unten.
-
-**Freier Slot** öffnet „MODUL EINSETZEN" (432 breit, Fenster 55 % abgedunkelt): elf Module in zwei Spalten
-mit Farbpunkt und Kurzbeschreibung; was schon im Rack ist, ist gesperrt und trägt IN KETTE; bei fünf
-Modul-Einschüben ist alles gesperrt. Ein neues Modul kommt vor Glue und mit den Werten seines Sub-Seeds (10.5).
+**Master:** fünf Host-Parameter (D-123): senkrecht ziehen, Doppelklick Default, Rechtsklick Menü des Hosts. Ein Zug ist
+eine Geste.
 
 ### 12.5 Seed-Menü
 
-Popover unter dem Seed-LCD (304 breit): Feld „SEED EINGEBEN ODER EINFÜGEN" mit LADEN (Enter geht auch),
+Papiertafel unter der Taste SEEDS (340 breit): Feld „SEED EINGEBEN ODER EINFÜGEN" mit LADEN (Enter geht auch),
 **SEED KOPIEREN** (kopiert den modifizierten Seed — ohne Änderungen ist das der Seed selbst — und zeigt kurz
 KOPIERT). Ein **Namensfeld** mit **SPEICHERN** legt den aktuellen Stand (modifizierter Seed) als Favorit
 unter diesem Namen ab, ohne Namen unter dem Seed selbst; ein vorhandener Name wird ersetzt. **EXPORT** schreibt
@@ -1319,39 +1298,35 @@ getrennt: pro Instanz, Seeds und Overrides, nur zur Laufzeit (D-25).
 
 ### 12.6 Theme
 
-Tokens in `gui/Theme.h` (Handoff Abschnitt 2), Zeichen-Rezepte in `gui/Paint.*` (Frontplatte, Schiene,
-Schraube, Regler, LED, Tasten, Displays, Segmente, Icons). Grund #0C0D0F, Frontplatten #393C42 → #1E2024 mit
-Glanz, Bürststrich und Fase, Signal **Amber #FFB224**, **Cyan #4CD4E0 nur für Sperren und Handänderungen**,
-Rot #FF5A36 nur für die oberen Pegelsegmente. Jedes Modul hat seine Klassenfarbe (LED, Variante, WET, Form,
-Steps).
+Farben, Größen und Schriften in `gui/Theme.h`, Zeichen-Rezepte in `gui/Paint.*`, die gerenderten Bilder in
+`assets/machine` über `gui/MachineArt`. **Amber** ist Signal und Wert, **Cyan nur für HOLD und Handänderungen**.
 
-Schriften als BinaryData (alle OFL, Lizenztexte in `assets/fonts`): **Barlow Condensed** 600/700/800 für
-Namen, Labels und Tasten, **JetBrains Mono** für Seed, Werte, Tags und Fußzeile, **Archivo** für die
-Kurzbeschreibungen im Menü (D-23, D-133). Größen sind CSS-Pixel (Em-Größe). Eckenrundungen: Platten 3 px,
-Tasten 4 px, SHUFFLE und Menüs 6 px. Icons werden als `juce::Path` gezeichnet, auf dem 24er-Raster des
-Prototyps. **Keine Emojis, keine Unicode-Symbole** in der GUI — Pfeile, Kreuze, Schlösser, Würfel und Stern
-werden gezeichnet.
+Die Bilder sind zwei- bis dreimal so groß wie das Blatt und werden je Bildschirmskala einmal heruntergemittelt.
+Die 3D-Quellen (Blender-Skripte) liegen nicht im Repo, sondern in den Projektdateien (`shufflefx-design/3d-quellen`).
 
-Animation mit 30 fps: Signal-Display, Pegel, Step- und Form-Playhead. Der Playhead läuft auf 120 BPM der
-Editor-Uhr; er ist Anzeige, nicht der Takt des Hosts.
+Schriften als BinaryData (alle OFL, Lizenztexte in `assets/fonts`): **Barlow Condensed** 600/700/800 für Namen,
+Labels und Tasten, **JetBrains Mono** für Seed und Werte, **DSEG14** für die Zählwerke. **Keine Emojis, keine
+Unicode-Symbole**: Icons werden als `juce::Path` gezeichnet.
+
+Walzen, Hebel und Lampen laufen mit der Bildfrequenz des Schirms, Display und Pegel mit 30 fps.
 
 ### 12.7 Sprache
 
 **Englisch ist Standard, Deutsch wählbar** (D-136, Konvention aus FH Kit `I18N.md`). Die Wahl gilt für alle
 Faderhaus-Plugins und steht in `%APPDATA%\Faderhaus\settings.json` unter `pluginLanguage` (`"en"` oder `"de"`,
 andere Einträge bleiben stehen; solange es die Datei nicht gibt, wird die des alten Markenordners gelesen, D-139). **Gewählt wird nur in der Faderhaus-App** (Einstellungen → Plugin-Sprache, D-138);
-das Plugin selbst hat keinen Umschalter mehr, die früheren Tasten **EN** / **DE** in der Fußzeile sind
+das Plugin selbst hat keinen Umschalter mehr, die früheren Tasten **EN** / **DE** sind
 entfallen. Ein offenes Fenster folgt einer Änderung der Datei innerhalb etwa einer Sekunde, weil der Editor
 sie beobachtet (`pb::i18n::Listener`).
 
 Alle Texte der Oberfläche liegen als `{ Schlüssel, Englisch, Deutsch }` in `src/i18n/Strings.cpp` und werden
 über `pb::tr` geholt; `src/i18n/PbI18n.*` ist eine Kopie aus dem Kit. Begriffe, die in beiden Sprachen gleich
-sind (SHUFFLE, SEED, LOCK, BYPASS, MIX, Parameternamen), bleiben Literale. Dezimalzahlen in Fußzeile und
+sind (SHUFFLE, SEED, LOCK, BYPASS, MIX, Parameternamen), bleiben Literale. Dezimalzahlen in Kopf und
 Master haben im Deutschen ein Komma, im Englischen einen Punkt.
 
 **Nicht übersetzt wird, was gespeichert ist:** Seed-Strings, Preset-Dateien, Parameter-IDs und die Schlüssel
 der Overrides (`"Type"`, `"slot0.mode"`). Ein Projekt oder Preset aus der einen Sprache lädt in der anderen
-unverändert. Die Texte in den Beispielen dieses Kapitels (LADEN, ÖFFNEN, MODUL EINSETZEN …) sind die
+unverändert. Die Texte in den Beispielen dieses Kapitels (LADEN, SPEICHERN …) sind die
 deutschen; die englischen stehen im Wörterbuch.
 
 ---

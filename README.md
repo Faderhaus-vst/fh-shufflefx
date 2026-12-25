@@ -1,6 +1,6 @@
 # FH ShuffleFX
 
-Rolls a colourful, good-sounding effect chain from a seed: chain recipes per style, a listening check on every shuffle, colour modules (grain, tone, lo-fi, motion) next to time, gate, filter, drive, delay and reverb - all editable.
+A slot machine for effects: pull the lever and one to eight reels land on a colourful, good-sounding effect chain - chain recipes per style, a listening check on every shuffle, colour modules (grain, tone, lo-fi, motion) next to time, gate, filter, drive, delay and reverb, all editable.
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/Z6C22C3YPM)
 

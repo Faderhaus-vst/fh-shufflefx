@@ -7,7 +7,7 @@
 #include "core/UndoHistory.h"
 #include "core/Variety.h"
 #include "dsp/ScopeTap.h"
-#include "dsp/QualityCheck.h"
+#include "dsp/NextShuffle.h"
 #include "dsp/ShuffleEngine.h"
 #include "persist/Favorites.h"
 #include "persist/History.h"
@@ -23,6 +23,11 @@ class ShuffleFXProcessor final : public juce::AudioProcessor
 {
 public:
     ShuffleFXProcessor();
+
+    /** With files of its own for the seed history and the favourites, for tests and tools: the real ones are
+        shared by every instance on the machine and belong to the user. */
+    ShuffleFXProcessor (const juce::File& historyFile, const juce::File& favoritesFile);
+
     ~ShuffleFXProcessor() override = default;
 
     // AudioProcessor
@@ -66,15 +71,34 @@ public:
         would be a chain nobody can name (docs/SEED_FORMAT.md). */
     bool setSeedText (const juce::String& text);
 
-    /** Message thread. Steps to the next seed (D-76) and rebuilds the chain. */
-    void shuffle();
+    /** Message thread. SHUFFLE: steps to the next seed (D-76) and rebuilds the chain. True when that has
+        happened. False when the next seed is not known yet: then it is being worked out, and `finishShuffle`
+        says when it has happened (D-146). Asking again before that is still one shuffle. */
+    bool requestShuffle();
 
-    /** Rewrites the **top two bits** of the seed and leaves the lower thirty alone (DESIGN.md 4.1, D-04).
+    /** Message thread, regularly while a shuffle is pending. True once, when it has happened. */
+    bool finishShuffle();
 
-        That is the whole point of putting the mode in the seed: the same roll in a different character,
-        so the four modes are directly comparable. A new random draw would make the dropdown a shuffle
-        button with four labels. */
-    void setMode (Mode mode);
+    bool isShufflePending() const noexcept { return shuffleWanted; }
+
+    /** Message thread, regularly while the editor is open: prepares the next shuffle once things are quiet.
+        True when it is prepared. */
+    bool prepareShuffle (double nowMs);
+
+    /** Message thread, when the editor closes: drops a pending shuffle and what was prepared, and waits for
+        the thread. */
+    void stopShuffling();
+
+    /** The style the next shuffle rolls in (D-145). What plays does not change. */
+    void setNextMode (Mode mode) { chainState.nextMode = mode; recordUndoStep(); }
+    Mode getNextMode() const noexcept { return chainState.nextMode; }
+
+    /** INSTANT: the lever spins short (D-145). Saved with the project; no undo step and no host parameter. */
+    void setInstantSpin (bool on) noexcept { chainState.instantSpin = on; }
+    bool isInstantSpin() const noexcept { return chainState.instantSpin; }
+
+    /** How many reels the machine has: the modules in the chain, bypassed ones too, without Glue. */
+    int reelCount() const noexcept;
 
     /** What the current seed produces, before the user's changes. The chain bar reads this: a bypassed
         module keeps its place here, which is what DESIGN.md 10.4 asks for. Message thread. */
@@ -86,10 +110,12 @@ public:
 
     const Overrides& getOverrides() const noexcept { return chainState.overrides; }
 
-    /** The seven things the GUI can do to a module (DESIGN.md 10.2 to 10.5). Each applies a rule from
+    /** The eight things the GUI can do to a module (DESIGN.md 10.2 to 10.5). Each applies a rule from
         `overrides::` and then rebuilds the chain; none of them touches a DSP object. Message thread. */
     void removeModule (ModuleId);
     void addModule (ModuleId);
+    ModuleId addRandomModule();      ///< RANDOM in the add menu; returns what came, Glue when nothing did
+    void restoreModule (ModuleId);   ///< takes a removal back, without a lock (D-144)
     void toggleLock (ModuleId);
     void toggleBypass (ModuleId);
     void rerollModule (ModuleId);
@@ -167,6 +193,9 @@ public:
 
     const Parameters& getParameterHandles() const noexcept { return parameters; }
 
+    /** How wide the user made the editor, for as long as this instance lives. 0 = never opened. */
+    int editorWidth = 0;
+
     /** The generator version of the current seed. */
     int getSeedVersion() const noexcept { return seedVersion; }
 
@@ -194,6 +223,7 @@ private:
     Parameters parameters;
 
     std::uint32_t seedValue = 0;
+    std::uint32_t randomRound = 0;   ///< how often RANDOM was asked, so it does not repeat itself
 
     /** The generator version the seed was drawn with. A seed keeps its version through edits and mode
         changes; only SHUFFLE moves to the current one (D-141). */
@@ -202,8 +232,12 @@ private:
     /** The fingerprints of the last results, for the near-duplicate check in `shuffle` (D-141). */
     variety::History varietyHistory;
 
-    /** Renders shuffle candidates offline (D-143). Made on the first shuffle: it holds a whole engine. */
-    std::unique_ptr<quality::Pool> qualityChecker;
+    /** What a shuffle would have to answer right now. */
+    NextShuffle::Question shuffleQuestion() const;
+
+    /** Renders the shuffle candidates on its own thread (D-143, D-146). Knows nothing of this object. */
+    NextShuffle nextShuffle;
+    std::atomic<bool> shuffleWanted { false };
 
     Recipe recipe;
     Recipe effective;

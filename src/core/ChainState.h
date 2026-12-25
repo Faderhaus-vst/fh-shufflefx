@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/Overrides.h"
+#include "core/Seed.h"
 
 #include <juce_core/juce_core.h>
 
@@ -28,10 +29,19 @@ struct ChainState
 
     Overrides overrides;
 
-    /** Exact comparison; strings and overrides only, since nothing else lives here any more. */
+    /** The style the next shuffle rolls in (D-145). Choosing one changes nothing that plays: the seed names
+        the chain that stands, and its own two mode bits stay as they were drawn. */
+    Mode nextMode = Mode::subtle;
+
+    /** INSTANT on the machine (D-145): the lever spins short. A switch of the machine, not a step in the
+        sound: it is saved with the project, but the comparison below leaves it out, so undo neither records
+        nor moves it. */
+    bool instantSpin = false;
+
+    /** Exact comparison of everything that makes the sound, and the style. */
     bool operator== (const ChainState& o) const
     {
-        return seed == o.seed && overrides == o.overrides;
+        return seed == o.seed && overrides == o.overrides && nextMode == o.nextMode;
     }
 
     bool operator!= (const ChainState& o) const { return ! (*this == o); }

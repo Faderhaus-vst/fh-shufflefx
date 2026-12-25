@@ -427,7 +427,7 @@ TEST_CASE ("The parameter table says what the shifter reads", "[pitch]")
     CHECK (pitchParams[1].minimum == Catch::Approx (-25.0));
     CHECK (pitchParams[1].maximum == Catch::Approx (25.0));
     CHECK (pitchParams[2].minimum == Catch::Approx (0.20));
-    CHECK (pitchParams[2].maximum == Catch::Approx (0.60));
+    CHECK (pitchParams[2].maximum == Catch::Approx (1.00));
 
     // The weights sum to a hundred like every other option list in this file, and every pair is symmetric -
     // there is no reason for a fifth up to be likelier than a fifth down.
@@ -444,8 +444,8 @@ TEST_CASE ("The parameter table says what the shifter reads", "[pitch]")
         CHECK (semitoneWeights[i] == semitoneWeights[numSemitones - 1 - i]);
     }
 
-    // Nothing is the likeliest single outcome, and the fifths outrank the thirds.
-    CHECK (semitoneWeights[7] == 30);
+    // A shift is what the module is for: standing still is rare (D-147), and the fifths outrank the thirds.
+    CHECK (semitoneWeights[7] <= 5);
     CHECK (semitoneWeights[0] > semitoneWeights[4]);
 
     // The option index maps to the interval the label says.

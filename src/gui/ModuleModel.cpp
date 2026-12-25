@@ -227,9 +227,10 @@ std::vector<int> faceFields (const std::vector<Field>& fields, ModuleId module)
 
     if (module == ModuleId::time)
     {
-        for (int i = 0; i < static_cast<int> (fields.size()); ++i)
-            if (fields[static_cast<size_t> (i)].key == slotKey (0, "length") || fields[static_cast<size_t> (i)].key == slotKey (0, "every"))
-                face.push_back (i);
+        for (const auto* name : { "mode", "length", "every", "position" })
+            for (int i = 0; i < static_cast<int> (fields.size()); ++i)
+                if (fields[static_cast<size_t> (i)].key == slotKey (0, name))
+                    face.push_back (i);
 
         return face;
     }
@@ -358,7 +359,6 @@ std::vector<Unit> buildUnits (const Recipe& recipe, const Recipe& playing, const
         if (const auto* entry = overrideFor (stored, module))
         {
             unit.locked = overrides::isLocked (*stored, module);
-            unit.implicitLock = overrides::isImplicitLock (*stored, module);
             unit.removedByHand = entry->removed;
             unit.bypassed = entry->bypassed;
         }
@@ -391,7 +391,7 @@ std::vector<Unit> buildUnits (const Recipe& recipe, const Recipe& playing, const
 bool inRack (const std::vector<Unit>& units, ModuleId module) noexcept
 {
     for (const auto& unit : units)
-        if (unit.module == module)
+        if (unit.module == module && ! unit.removedByHand)
             return true;
 
     return false;
@@ -402,27 +402,10 @@ int moduleUnitCount (const std::vector<Unit>& units) noexcept
     int count = 0;
 
     for (const auto& unit : units)
-        if (unit.module != ModuleId::glue)
+        if (unit.module != ModuleId::glue && ! unit.removedByHand)
             ++count;
 
     return count;
-}
-
-Status statusOf (const Unit& unit) noexcept
-{
-    if (unit.removedByHand)
-        return Status::none;
-
-    if (unit.bypassed)
-        return Status::muted;
-
-    if (unit.locked && ! unit.implicitLock)
-        return Status::locked;
-
-    if (unit.implicitLock)
-        return Status::autoLock;
-
-    return Status::none;
 }
 
 std::array<bool, 16> timeSteps (const Recipe& recipe)
