@@ -319,7 +319,7 @@ wird weiter gewürfelt).
 **Entscheidung (2026-09-10):** Empfehlung angenommen.
 
 ### D-20 · B (Phase 5) · ENTSCHIEDEN 2026-09-10 · Gate-Depth linear oder in dB?
-**Betrifft:** DESIGN 5.2 Gate. ShaperBox zeichnet Volume-Kurven in dB (Mitte = −6 dB).
+**Betrifft:** DESIGN 5.2 Gate. Das Shaper-Rack zeichnet Volume-Kurven in dB (Mitte = −6 dB).
 **Empfehlung:** Depth in dB-Tiefe: Gain(dB) = −Depth × 36 dB (85 % ≈ −31 dB, 35 % ≈ −13 dB), Kurve auf
 der dB-Achse. Klingt musikalischer als linear (linear 50 % = nur −6 dB).
 
@@ -702,7 +702,7 @@ zurück auf Takt 1, enthält der Puffer Takt 8. Ein Repeat-Slot in Takt 1 liest 
 Vorgeschichte abhängt. 11.1 verspricht aber „gleicher Seed, gleiche Samplerate, gleiche Songposition →
 bitidentisch". Für das Time-Modul stimmt das bei Loop-Wiedergabe nicht.
 **Anmerkung:** Das ist keine Schwäche der Umsetzung, sondern eine Eigenschaft jedes puffernden
-Zeiteffekts; Gross Beat verhält sich genauso. Beim Offline-Export tritt es nicht auf, weil linear
+Zeiteffekts; der Slot-Effekt verhält sich genauso. Beim Offline-Export tritt es nicht auf, weil linear
 gerendert wird.
 **Empfehlung:** Als Einschränkung in 11.1 notieren, parallel zur Noise-Einschränkung aus D-16, und im
 Render-Determinismus-Test ausschließlich linear rendern.
@@ -3506,7 +3506,7 @@ drei weitere (Tempowechsel, Loop-Sprung, die ersten zwei Takte) sind in DSP_NOTE
 |---|---|---|
 | 1 | Was die fünf Modi mit dem Lesezeiger tun | **Repeat:** ein Korn der Länge `Length` unmittelbar **vor** der Slot-Position, endlos wiederholt bis Slot-Ende. **Reverse:** dasselbe Korn rückwärts, ebenfalls wiederholt. **HalfSpeed:** ab der Slot-Position mit 0.5× lesen, der Zeiger fällt also stetig zurück. **Stutter:** wie Repeat, aber die Kornlänge schrumpft je Wiederholung um den Speed-Faktor. **TapeStop:** ab der Slot-Position vorwärts mit fallender Geschwindigkeit |
 | 2 | Wo der Lesezeiger ansetzt | **Vor** der Slot-Position, um `Length` zurück. Material ab der Position gibt es nicht — es liegt in der Zukunft |
-| 3 | Stutter beschleunigt was | Die **Kornverkürzung**, nicht die Tonhöhe. So macht es Gross Beat, und eine steigende Tonhöhe wäre ein zweites TapeStop rückwärts |
+| 3 | Stutter beschleunigt was | Die **Kornverkürzung**, nicht die Tonhöhe. So macht es auch der Slot-Effekt, und eine steigende Tonhöhe wäre ein zweites TapeStop rückwärts |
 | 4 | Bremskurve | `(1 − t/T)²` — erreicht exakt null **und** mit Steigung null. Begründung in DSP_NOTES 15.4 |
 | 5 | Nach dem Bremsende | **Stille bis Slot-Ende.** Nicht das letzte Sample halten (Gleichanteil, knackt, verschiebt den Autogain), nicht dry einblenden (widerspricht „die Stille gehört zum Effekt", und bei Bremsdauer 0.25 wären drei Viertel des Slots kein Effekt) |
 | 6 | Interpolation | **Catmull-Rom**, vier Stützstellen. Hermite bräuchte Ableitungen, die hier niemand hat |

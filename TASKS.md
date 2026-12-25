@@ -23,8 +23,8 @@ genau deshalb muss die Abnahme ihn erzwingen, sonst läuft er irgendwann nie meh
 - [x] Repo-Struktur nach `CLAUDE.md` 3 anlegen, `docs/DECISIONS.md` und `docs/DSP_NOTES.md` mit Kopf.
 - [x] `DESIGN.md` einmal komplett lesen und in `docs/DECISIONS.md` alles notieren, was unklar oder
       widersprüchlich erscheint. Nicht raten.
-- [x] Recherche-Runde zu den **Referenz-Plugins**: Gross Beat (Time-Slots, Volume-Envelopes, Smoothing)
-      und ShaperBox (Shape-Editor, Rate/Sync, Multiband). Ergebnis als erster Abschnitt in
+- [x] Recherche-Runde zu den **Referenz-Plugins**: Slot-Effekt (Time-Slots, Volume-Envelopes, Smoothing)
+      und Shaper-Rack (Shape-Editor, Rate/Sync, Multiband). Ergebnis als erster Abschnitt in
       `docs/DSP_NOTES.md`: Was machen sie, welches Verhalten übernehmen wir, welches bewusst nicht.
 
 **Abnahme:** Struktur steht, Notizen vorhanden, Fragen gesammelt.

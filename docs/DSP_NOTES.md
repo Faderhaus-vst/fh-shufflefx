@@ -7,15 +7,15 @@ Regel aus `CLAUDE.md` 1.1: Bevor Code für ein Effektmodul entsteht, bekommt es 
 Abschnitte werden in der Reihenfolge angelegt, in der die Module in `TASKS.md` gebaut werden.
 Der erste Abschnitt ist die Recherche zu den beiden Referenz-Plugins (Phase 0).
 
-Stand: 2026-09-09 · Web-Zugriff war vorhanden (Image-Line-Onlinehandbuch, Cableguys-Handbuch v3.6 als PDF).
+Stand: 2026-09-09 · Web-Zugriff war vorhanden (öffentliche Handbücher der Referenz-Plugins).
 
 ---
 
-## 0. Referenz-Plugins: Gross Beat und ShaperBox 3
+## 0. Referenz-Plugins: Slot-Effekt und Shaper-Rack
 
 Ziel dieses Abschnitts: Verhalten verstehen, nicht Code. Was übernehmen wir für ShuffleFX, was bewusst nicht.
 
-### 0.1 Gross Beat (Image-Line)
+### 0.1 Slot-Effekt
 
 **Was es tut.** Echtzeit-Manipulation von Position, Tonhöhe und Lautstärke eines Audiostreams. Das Audio
 läuft in einen rollenden **2-Takt-Puffer**; zwei Hüllkurven pro Slot steuern, *woher* im Puffer gelesen
@@ -66,7 +66,7 @@ mitten in die Hüllkurve ein), Hold (Last bar / Next bar), One-shot, Key-held.
 - Pitch als eigenständiger Effekt; Pitch entsteht bei uns nur als Nebenwirkung von HalfSpeed/TapeStop.
 - Verhalten „Slot mitten im Takt aktivieren" — unsere Slots werden aus dem Seed gesetzt, nie live getriggert.
 
-### 0.2 ShaperBox 3 (Cableguys)
+### 0.2 Shaper-Rack
 
 **Was es tut.** Effekt-Rack aus seriell geschalteten „Shapern" (Time, Pitch, Drive, Noise, Reverb,
 Filter Core, Liquid, Crush, Volume, Pan, Width) plus Compressor und Oszilloskop als Tools. Jeder Shaper
@@ -96,19 +96,19 @@ Reverb ist Dry/Wet ein echter Parallelpfad mit entsprechend drastischeren Effekt
 skaliert intern *alle* Shaper-Mixe multiplikativ (100/50/20 % bei Master 50 % → 50/25/10 %).
 
 **Einzelne Shaper (Parameter, die uns betreffen).**
-- *TimeShaper*: Puffer, Kurve = Zeit-Offset (Y) über Zyklus (X). Time Range *Linked* (= LFO Length),
+- *Time*: Puffer, Kurve = Zeit-Offset (Y) über Zyklus (X). Time Range *Linked* (= LFO Length),
   *Beat* 1/2/4/8 Bars, *Fine* 2,5/10/20 ms (Wow, Vibrato, Chorus/Flanger). **Step Mode Smooth** = kleiner
   Fade-in vor jedem harten Sprung (Default), *Instant* = kann klicken. Diagonale Referenzlinie = Pufferstart;
   Kurve parallel zur Referenzlinie = Stopp, steiler = Reverse. Kein Smooth-Regler, kein Envelope-Follower.
-- *VolumeShaper*: Kurve in **dB**, unten −∞, Mitte −6 dB, oben 0 dB. Trim ±24 dB. Anti-Click-Trigger-
+- *Volume*: Kurve in **dB**, unten −∞, Mitte −6 dB, oben 0 dB. Trim ±24 dB. Anti-Click-Trigger-
   Smoothing 6 ms bei MIDI/Audio-Trigger.
-- *FilterShaper Core*: LP/HP/BP/Notch/Peak, Flavor Clean oder Warm (Sallen-Key, mit Resonanz-Sättigung,
+- *Filter*: LP/HP/BP/Notch/Peak, Flavor Clean oder Warm (Sallen-Key, mit Resonanz-Sättigung,
   Safe-Res), 6/12/24 dB, Cutoff 20,6 Hz–21,1 kHz, Stereo-Cutoff-Versatz ±60 Halbtöne, Zero-Delay-Feedback.
   Cutoff und Resonanz haben je eigenen LFO + Follower.
 - *PanShaper*: Level-Pan (Pan-Law 0/3/4,5/6 dB oder Combined) gemischt mit Haas-Delay 0–40 ms.
 - *WidthShaper*: moduliert **nur das Side-Signal**, 0 % mono, 100 % original, 200 % sehr breit; Gain-
   Kompensation. Mono-kompatibel per Konstruktion.
-- *NoiseShaper*: >60 Noise-Samples (Noise/Organic/Analogue/Cymbal/Percussion), Level −∞…0 dB, Trim
+- *Noise*: >60 Noise-Samples (Noise/Organic/Analogue/Cymbal/Percussion), Level −∞…0 dB, Trim
   +12/−48 dB, Pitch ±24 Halbtöne, HP/LP-Filter (HP-Default 120 Hz), Envelope-Follower *Follow* oder
   *Duck*, Mono-Option. Einziger Shaper, der Signal *hinzufügt*.
 - *DriveShaper*: Oversampling, 0,36 ms Latenz. Option **„Reserve DriveShaper Latency"**: Latenz wird immer
@@ -120,9 +120,9 @@ skaliert intern *alle* Shaper-Mixe multiplikativ (100/50/20 % bei Master 50 % �
 - „Smooth" als Glättung der resultierenden Modulation (Tiefpass/Slew), Bereich als Anteil der Zykluslänge.
 - Mix-Semantik: Für Gate und Space ist Modul-Mix effektiv ein Amount (flachere Kurve); die `ModuleChain`
   darf es trotzdem einheitlich als Dry/Wet mischen, weil das Ergebnis für reine Gain/Pan-Module identisch ist.
-  Filter bekommt keinen Mix (Kammfilter) — deckt sich mit der Warnung im ShaperBox-Handbuch zu Haas/Phasen.
+  Filter bekommt keinen Mix (Kammfilter) — deckt sich mit der Warnung im Handbuch des Shaper-Racks zu Haas/Phasen.
 - Width nur über das Side-Signal (M/S) — mono-sicher. Pan als Level-Pan mit Pan-Law, **kein Haas**.
-- Konstante Latenz durch „reservierten" Oversampler — genau wie ShaperBox' Reserve-Option, bei uns ohne Schalter.
+- Konstante Latenz durch „reservierten" Oversampler — genau wie die Reserve-Option des Shaper-Racks, bei uns ohne Schalter.
 - Volume-Kurve in dB denken (Gate-Depth als dB-Tiefe, nicht linear) — Entscheidung siehe DECISIONS D-20.
 - Noise mit HP-Default um 120 Hz und Follower im Follow-Modus; Duck-Modus nicht.
 
@@ -134,19 +134,11 @@ skaliert intern *alle* Shaper-Mixe multiplikativ (100/50/20 % bei Master 50 % �
 - Sallen-Key/„Warm"-Filter mit Selbstoszillation — wir nehmen SVF/TPT, Q ≤ 2,5, kein Self-Osc.
 - Master-Mix als multiplikativer Offset aller Modul-Mixe. Unser **Global Mix** ist ein echter Parallelpfad
   um die ganze Kette, unser **Amount** interpoliert alle Werte zu Neutralwerten (DESIGN 9). Das ist ein
-  bewusster Unterschied: ShaperBox' Master Mix würde Filter- und Time-Module phasen lassen.
+  bewusster Unterschied: der Master Mix des Shaper-Racks würde Filter- und Time-Module phasen lassen.
 
 ### 0.3 Quellen
 
-- Image-Line, FL Studio Online Manual: Gross Beat (Übersicht, Envelope Panel, Time Settings, Volume
-  Settings, Main Options):
-  https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/plugins/Gross%20Beat.htm ·
-  …/GrossBeat_EnvelopePanel.htm · …/GrossBeat_TimeSettings.htm · …/GrossBeat_VolumeSettings.htm ·
-  …/GrossBeat_MainOptions.htm
-- Cableguys, ShaperBox 3 Manual v3.6 (PDF): https://downloads.cableguys.com/Cableguys-ShaperBox-3-Manual.pdf
-  — Seiten 10–11 (TimeShaper), 16–17 (NoiseShaper), 21–22 (FilterShaper Core), 25–28 (Volume/Pan/Width),
-  37–42 (Wave Editor, LFO Settings), 45–46 (Multiband, Routing/Mixing), 61 (Latenz).
-- Cableguys Produktseiten: https://www.cableguys.com/shaperbox · https://www.cableguys.com/timeshaper
+- Öffentliche Handbücher zweier Referenz-Plugins (Verhalten, nicht Code).
 
 ---
 
@@ -211,7 +203,7 @@ Typische Parameterbereiche: BPM 20–999 (FL erlaubt viel), Taktart 1/1 bis 16/1
 
 - JUCE 8, `juce::AudioPlayHead::PositionInfo` (Doku und Header `juce_AudioPlayHead.h`): welche Felder
   optional sind (`std::optional` für ppq, bpm, timeSignature) und dass sie pro Block gelten.
-- Abschnitt 0 dieses Dokuments: Gross Beat leitet Slot-Grenzen aus der Songposition ab, ShaperBox rastet
+- Abschnitt 0 dieses Dokuments: der Slot-Effekt leitet Slot-Grenzen aus der Songposition ab, das Shaper-Rack rastet
   freilaufende Hz-LFOs beim Start einmal auf die Projektposition. Beides bestätigt „Position ist die
   Autorität, nicht der Zähler".
 - FL-Studio-Handbuch, Tempo-Automation: das Tempo kann pro Tick automatisiert werden, ein Block sieht davon
@@ -409,7 +401,7 @@ dokumentiert.
   wurde. Werden Zustands-Update und Ausgangssumme mit unterschiedlich interpolierten Werten gerechnet, ist
   Amount 0 nicht mehr bitgenau. Beide lesen darum denselben Wert pro Sample.
 - **Stereo:** zwei unabhängige Filterinstanzen mit identischen Koeffizienten. Ein Stereo-Cutoff-Versatz wie
-  bei ShaperBox ist bewusst nicht in v1 (Abschnitt 0.2).
+  beim Shaper-Rack ist bewusst nicht in v1 (Abschnitt 0.2).
 - **Keine Latenz.** Das Filter ist latenzfrei, es geht also nicht in `getLatencySamples()` ein.
 
 ### 2.6 Wie er getestet wird
@@ -883,7 +875,7 @@ es senkt den Effektivwert deutlich, und genau darauf schaut die Messung nach die
 
 ### 6.4 Quellen
 
-- Cableguys ShaperBox (VolumeShaper) — Handbuch, Verhalten von Smooth an Kanten, nicht der Code.
+- Shaper-Rack, Volume — Handbuch, Verhalten von Smooth an Kanten, nicht der Code.
 - Will Pirkle, *Designing Audio Effect Plugins in C++*, Kapitel über Tremolo/Amplitudenmodulation für die
   Abgrenzung Shaper gegen dynamisches Gate.
 - Eigene Shape-Bibliothek, `docs/DSP_NOTES.md` ist hier die Quelle: die Formeln stehen in DESIGN 6 (D-63).
@@ -1686,7 +1678,7 @@ des Takts werden nicht gespielt; bei gestopptem Transport Bypass.
 |---|---|---|
 | 1 | **Was die fünf übrigen Modi mit dem Lesezeiger tun.** Nur Scratch ist definiert (D-15). Für Repeat, Stutter, Reverse, HalfSpeed und TapeStop steht ein Name, keine Bewegung | Ein Name ist keine Spezifikation. Genau daran ist der Reverb-Typ gescheitert (D-99) |
 | 2 | **Wo der Lesezeiger bei Slot-Beginn ansetzt.** Auf dem Material **vor** dem Slot oder ab der Slot-Position? | „Ab der Position" gibt es nicht: das Material liegt in der Zukunft. Es muss die Vergangenheit sein, und wie weit zurück, sagt niemand |
-| 3 | **Stutters Beschleunigung 1.0–2.5× — beschleunigt was?** Die Abspielgeschwindigkeit oder die Verkürzung der Körner? | Zwei völlig verschiedene Effekte. Gross Beat verkürzt die Körner |
+| 3 | **Stutters Beschleunigung 1.0–2.5× — beschleunigt was?** Die Abspielgeschwindigkeit oder die Verkürzung der Körner? | Zwei völlig verschiedene Effekte. Der Slot-Effekt verkürzt die Körner |
 | 4 | **Die TapeStop-Bremskurve** — linear, exponentiell, quadratisch? | Bestimmt, ob es nach Bandmaschine oder nach Schnitt klingt. Siehe 15.4 |
 | 5 | **Was nach dem Bremsende kommt** | Vom Nutzer ausdrücklich gefordert. Siehe 15.4 |
 | 6 | **Interpolation.** TASKS sagt „kubisch", DESIGN sagt nichts, und welche kubische steht nirgends | Catmull-Rom und Hermite klingen verschieden |
@@ -1876,7 +1868,7 @@ das einzige ist, das die drei harten Rahmenbedingungen dieses Projekts zugleich 
 Material, konstante und kleine Latenz, zweimal in der Kette bezahlbar.
 
 **Und sein Artefakt passt.** Das periodische Flattern ist der Klang der klassischen Harmonizer-Hardware
-(Eventide H910, Publison) und ein bekannter, gewollter Charakter — kein Defekt, sondern eine Farbe. Bei
+(erste Generation) und ein bekannter, gewollter Charakter — kein Defekt, sondern eine Farbe. Bei
 Mix 20–60 % steht der verschobene Anteil ohnehin nie allein.
 
 **Was das kostet, ausdrücklich:** auf gehaltenen Pads ist das Flattern hörbar. Wenn der Hörtest sagt, dass
@@ -2079,7 +2071,7 @@ Implementierung.
 Ein Shaper legt eine taktsynchrone Kurve über einen Parameter: das Modul atmet im Takt, statt stillzustehen.
 Aus einem Delay mit 25 % Wet wird eines, das auf der Eins zumacht und zur Vier aufgeht; aus einer festen
 Sättigung eine, die auf jeden Schlag beißt. Das ist der Unterschied zwischen einem Effekt, der *anliegt*,
-und einem, der *spielt* — und es ist das, wofür Gross Beat und ShaperBox gebaut sind.
+und einem, der *spielt* — und es ist das, wofür solche Effekte gebaut sind.
 
 ### 17.2 Wie er aufgebaut ist
 
@@ -2098,7 +2090,7 @@ steht `wirksam = wert`, und die Kurve ist folgenlos — genau der Zustand, den P
 
 **Quellen:** JUCE `juce::dsp` für nichts davon — das ist alles eigener Code. Die Archetypen und ihre
 Begründungen stehen in DESIGN 6 und D-63; das Backen mit zirkulärer Glättung in D-81; die Bindung an die
-Songposition statt an einen laufenden Zähler in D-105. Gross Beat und ShaperBox als Verhaltensreferenz
+Songposition statt an einen laufenden Zähler in D-105. Slot-Effekt und Shaper-Rack als Verhaltensreferenz
 (CLAUDE.md 1.1), nicht als Code.
 
 ### 17.3 Welchen Parameter jedes Modul moduliert
@@ -2131,7 +2123,7 @@ schon zum Hörtest ansteht, wäre nicht mehr beurteilbar. **Pitch ist statisch, 
 Shaper auf Mix lässt es statisch.
 
 **Modulation: Depth, aber es ist ein LFO auf einem LFO.** Das Modul hat bereits eine eigene Rate (synced
-oder frei). Eine zweite Kurve darüber ist legitim — ShaperBox macht genau das —, aber wenn die beiden
+oder frei). Eine zweite Kurve darüber ist legitim — Shaper-Racks machen genau das —, aber wenn die beiden
 Raten nicht verwandt sind, wird daraus Schlamm. Bei `Sync = frei` gibt es überhaupt keine Verwandtschaft,
 weil die freie Rate in Hz läuft und der Shaper in Notenwerten. **Vorschlag: der Shaper wirkt nur bei
 `Sync = synced`**, und bei freier Rate steht er im Panel und tut nichts — was nach Punkt B ohnehin der

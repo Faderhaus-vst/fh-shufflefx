@@ -9,7 +9,7 @@
 namespace shufflefx
 {
 
-/** Gross-Beat-style slot effects on a two bar ring buffer (docs/DSP_NOTES.md 15, DESIGN.md 5.2 Time,
+/** Slot effects on a two bar ring buffer (docs/DSP_NOTES.md 15, DESIGN.md 5.2 Time,
     D-15, D-105).
 
     **Everything is derived from the song position, nothing is carried.** The write index is

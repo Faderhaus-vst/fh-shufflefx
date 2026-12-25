@@ -14,8 +14,8 @@ Offene Punkte sind explizit als solche markiert. Änderungen an diesem Dokument 
 ## 1. Ziel
 
 Ein VST3-Effekt für FL Studio (macOS, privat genutzt), der auf Knopfdruck einen **Seed** erzeugt und daraus
-eine **musikalisch brauchbare, maßvolle Effektkette** ableitet — Time-Effekte im Stil von Gross Beat,
-taktsynchrone Shaper im Stil von ShaperBox, dazu Delay, Reverb, Filter, Distortion, Noise usw.
+eine **musikalisch brauchbare, maßvolle Effektkette** ableitet — Time-Effekte mit Slots,
+taktsynchrone Shaper, dazu Delay, Reverb, Filter, Distortion, Noise usw.
 
 Kernversprechen:
 
@@ -275,7 +275,7 @@ Gezogen wird ein quantisierter Index, nicht ein Wert. **Hat ein Parameter eine l
 auch im logarithmischen Raum gezogen** — beim Filter-Cutoff 800–8000 Hz liegt die Mitte damit bei 2530 Hz,
 nicht bei 4400 (D-34). Ob linear oder logarithmisch abgebildet wird, steht in der Spalte „Verteilung".
 
-#### Time (Gross-Beat-artig)
+#### Time (Slot-Effekte)
 
 Ringbuffer über 2 Takte. Ein oder zwei Slots pro Takt: Position, Länge, Verhalten. Semantik (D-15):
 **Length** ist die Grain- bzw. Segmentlänge (Repeat-Loop, Reverse-Abschnitt). Die **Slot-Dauer** reicht von
